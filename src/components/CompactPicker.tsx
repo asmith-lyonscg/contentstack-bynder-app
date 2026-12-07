@@ -76,6 +76,10 @@ interface CompactPickerProps {
   onSelectMobileUrl?: (id: string) => void;
   /** Replace the desktop file URL on a URL-sourced row. */
   onReplaceDesktopUrl?: (id: string) => void;
+  /** Copy one saved asset row (field value) to the clipboard / field bridge. */
+  onCopyValue?: (id: string) => void | Promise<void>;
+  /** Paste a copied asset value into this field. */
+  onPasteValue?: () => Promise<"pasted" | "empty" | "invalid" | "filtered">;
 }
 
 function ThumbImage({
@@ -83,11 +87,16 @@ function ThumbImage({
   fallback,
   objectPosition,
   mirror = false,
+  fit,
+  letterbox,
 }: {
   src: string;
   fallback: string;
   objectPosition: string;
   mirror?: boolean;
+  /** Fit preview: DAT extend URL uses fill; CSS fallback uses contain. */
+  fit?: "dat" | "css";
+  letterbox?: string;
 }) {
   const [shown, setShown] = useState(src);
   const shownRef = useRef(shown);
@@ -95,6 +104,7 @@ function ThumbImage({
   const imgRef = useRef<HTMLImageElement>(null);
   const [loadedSrc, setLoadedSrc] = useState("");
   const [failed, setFailed] = useState(false);
+  const [fitMode, setFitMode] = useState(fit);
 
   useEffect(() => {
     if (src === shownRef.current) return undefined;
@@ -104,7 +114,8 @@ function ThumbImage({
 
   useEffect(() => {
     setFailed(false);
-  }, [shown]);
+    setFitMode(fit);
+  }, [shown, fit]);
 
   useEffect(() => {
     const img = imgRef.current;
@@ -126,8 +137,15 @@ function ThumbImage({
         src={shown}
         alt=""
         draggable={false}
-        className={loading ? "is-loading" : undefined}
-        style={{ objectPosition, ...(mirror ? { transform: "scaleX(-1)" } : {}) }}
+        className={[loading ? "is-loading" : "", fitMode ? "is-fit" : ""].filter(Boolean).join(" ") || undefined}
+        style={{
+          objectPosition,
+          ...(fitMode === "dat" ? { objectFit: "fill" as const } : {}),
+          ...(fitMode === "css"
+            ? { objectFit: "contain" as const, ...(letterbox ? { background: letterbox } : {}) }
+            : {}),
+          ...(mirror ? { transform: "scaleX(-1)" } : {}),
+        }}
         onLoad={() => {
           setLoadedSrc(shown);
           setFailed(false);
@@ -136,6 +154,7 @@ function ThumbImage({
           if (fallback && fallback !== shown && event.currentTarget.src !== fallback) {
             event.currentTarget.src = fallback;
             setShown(fallback);
+            if (fitMode === "dat") setFitMode("css");
             return;
           }
           setFailed(true);
@@ -153,6 +172,7 @@ export function AssetToolbar({
   removeLabel,
   onChange,
   onRemove,
+  onCopyValue,
 }: {
   previewUrl?: string;
   bynderUrl?: string;
@@ -162,47 +182,22 @@ export function AssetToolbar({
   removeLabel: string;
   onChange: () => void;
   onRemove: () => void;
+  /** Copy the saved asset value for Paste into another Bynder field. */
+  onCopyValue?: () => void | Promise<void>;
 }) {
-  const [copyStatus, setCopyStatus] = useState<"off" | "on" | "fading">("off");
-  const fadeTimer = useRef(0);
-  const clearTimer = useRef(0);
-
-  useEffect(() => {
-    return () => {
-      window.clearTimeout(fadeTimer.current);
-      window.clearTimeout(clearTimer.current);
-    };
-  }, []);
-
-  const flashCopied = () => {
-    window.clearTimeout(fadeTimer.current);
-    window.clearTimeout(clearTimer.current);
-    setCopyStatus("on");
-    fadeTimer.current = window.setTimeout(() => setCopyStatus("fading"), 1200);
-    clearTimer.current = window.setTimeout(() => setCopyStatus("off"), 1600);
-  };
-
   return (
-    <span className="asset-icon-set">
+    <span className="asset-toolbar">
       <AssetIconSet
         previewUrl={previewUrl}
         bynderUrl={bynderUrl}
         copyUrl={copyUrl}
         changeLabel={changeLabel}
         onChange={onChange}
-        onCopied={flashCopied}
+        onCopyValue={onCopyValue}
       />
       <IconButton label={removeLabel} danger onClick={onRemove}>
         <MinusIcon />
       </IconButton>
-      {copyStatus !== "off" ? (
-        <span
-          className={copyStatus === "fading" ? "copy-feedback is-fading" : "copy-feedback"}
-          aria-live="polite"
-        >
-          Copied
-        </span>
-      ) : null}
     </span>
   );
 }
@@ -220,10 +215,40 @@ function documentCopyLinks(asset: ParsedBynderAsset): { label: string; url: stri
   ].filter((item) => item.url);
 }
 
+function useCopyToast() {
+  const [status, setStatus] = useState<"off" | "on" | "fading">("off");
+  const fadeTimer = useRef(0);
+  const clearTimer = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      window.clearTimeout(fadeTimer.current);
+      window.clearTimeout(clearTimer.current);
+    };
+  }, []);
+
+  const flash = () => {
+    window.clearTimeout(fadeTimer.current);
+    window.clearTimeout(clearTimer.current);
+    setStatus("on");
+    fadeTimer.current = window.setTimeout(() => setStatus("fading"), 1200);
+    clearTimer.current = window.setTimeout(() => setStatus("off"), 1600);
+  };
+
+  const toast =
+    status !== "off" ? (
+      <span className={status === "fading" ? "copy-toast is-fading" : "copy-toast"} aria-live="polite">
+        Copied
+      </span>
+    ) : null;
+
+  return { flash, toast };
+}
+
 function CopyMenu({ links }: { links: { label: string; url: string }[] }) {
   const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
   const rootRef = useRef<HTMLSpanElement>(null);
+  const { flash, toast } = useCopyToast();
   const available = links.filter((item) => item.url);
 
   useEffect(() => {
@@ -234,12 +259,6 @@ function CopyMenu({ links }: { links: { label: string; url: string }[] }) {
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, [open]);
-
-  useEffect(() => {
-    if (!copied) return undefined;
-    const timer = window.setTimeout(() => setCopied(false), 1200);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
 
   if (!available.length) return null;
   return (
@@ -257,7 +276,7 @@ function CopyMenu({ links }: { links: { label: string; url: string }[] }) {
               onClick={() => {
                 void navigator.clipboard.writeText(item.url).then(
                   () => {
-                    setCopied(true);
+                    flash();
                     setOpen(false);
                   },
                   () => undefined
@@ -269,7 +288,7 @@ function CopyMenu({ links }: { links: { label: string; url: string }[] }) {
           ))}
         </span>
       ) : null}
-      {copied ? <span className="copy-feedback">Copied</span> : null}
+      {toast}
     </span>
   );
 }
@@ -281,7 +300,7 @@ function AssetIconSet({
   copyLinks,
   changeLabel,
   onChange,
-  onCopied,
+  onCopyValue,
 }: {
   previewUrl?: string;
   bynderUrl?: string;
@@ -289,8 +308,10 @@ function AssetIconSet({
   copyLinks?: { label: string; url: string }[];
   changeLabel: string;
   onChange: () => void;
-  onCopied?: () => void;
+  onCopyValue?: () => void | Promise<void>;
 }) {
+  const { flash, toast } = useCopyToast();
+
   return (
     <span className="asset-icon-set">
       <IconButton
@@ -317,7 +338,7 @@ function AssetIconSet({
           onClick={() => {
             if (!copyUrl) return;
             void navigator.clipboard.writeText(copyUrl).then(
-              () => onCopied?.(),
+              () => flash(),
               () => undefined
             );
           }}
@@ -325,9 +346,23 @@ function AssetIconSet({
           <CopyIcon />
         </IconButton>
       ) : null}
+      {onCopyValue ? (
+        <IconButton
+          label="Copy asset value to paste into another Bynder field."
+          onClick={() => {
+            void Promise.resolve(onCopyValue()).then(
+              () => flash(),
+              () => undefined
+            );
+          }}
+        >
+          <CopyValueIcon />
+        </IconButton>
+      ) : null}
       <IconButton label={changeLabel} onClick={onChange}>
         <SwapIcon />
       </IconButton>
+      {toast}
     </span>
   );
 }
@@ -396,6 +431,8 @@ export function CompactPicker({
   onAddByUrl,
   onSelectMobileUrl,
   onReplaceDesktopUrl,
+  onCopyValue,
+  onPasteValue,
   mobileFiles,
   deliveryUrls,
 }: CompactPickerProps) {
@@ -404,6 +441,9 @@ export function CompactPicker({
   const [confirm, setConfirm] = useState<{ message: string; confirmLabel: string; action: () => void }>();
   const [dragId, setDragId] = useState<string>();
   const [ordered, setOrdered] = useState(assets);
+  const [valueFeedback, setValueFeedback] = useState<"pasted" | null>(null);
+  const [pasteError, setPasteError] = useState<"empty" | "invalid" | "filtered" | null>(null);
+  const valueFeedbackTimer = useRef(0);
   const popupRef = useRef<Window | null>(null);
   const orderedRef = useRef(ordered);
   const itemRefs = useRef(new Map<string, HTMLLIElement>());
@@ -432,8 +472,100 @@ export function CompactPicker({
   useEffect(() => {
     return () => {
       popupRef.current?.close();
+      window.clearTimeout(valueFeedbackTimer.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!pasteError) return undefined;
+    const clear = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest(".paste-feedback, .info-tooltip-panel")) return;
+      setPasteError(null);
+    };
+    // Next click elsewhere dismisses; skip the paste click that just set the error.
+    const timer = window.setTimeout(() => {
+      document.addEventListener("pointerdown", clear, true);
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("pointerdown", clear, true);
+    };
+  }, [pasteError]);
+
+  const flashPasted = () => {
+    window.clearTimeout(valueFeedbackTimer.current);
+    setPasteError(null);
+    setValueFeedback("pasted");
+    valueFeedbackTimer.current = window.setTimeout(() => setValueFeedback(null), 1600);
+  };
+
+  const runPasteValue = () => {
+    if (!onPasteValue) return;
+    void onPasteValue().then((status) => {
+      if (status === "pasted") flashPasted();
+      else {
+        window.clearTimeout(valueFeedbackTimer.current);
+        setValueFeedback(null);
+        setPasteError(status);
+      }
+    });
+  };
+
+  const pasteErrorCopy =
+    pasteError === "empty"
+      ? {
+          label: "Nothing copied",
+          detail:
+            "Use the {} Copy value action on an asset in another Bynder field first. That stores the full asset (crop, mobile pair, alt, and so on) for Paste value. Copy URL only copies a delivery link and cannot be pasted here.",
+        }
+      : pasteError === "filtered"
+        ? {
+            label: "No matching asset type",
+            detail:
+              "The copied asset’s type is not allowed on this field. Check this field’s Compact View type filters (image, video, document). Copy an asset of an allowed type, or paste into a field that accepts that type.",
+          }
+        : pasteError === "invalid"
+          ? {
+              label: "Not a Bynder field value",
+              detail:
+                "The clipboard does not contain a Bynder asset field value. Use {} Copy value on a row in another Bynder field — not Copy URL, and not other text or links.",
+            }
+          : null;
+
+  const urlPasteActions =
+    onAddByUrl || onPasteValue ? (
+      <div className="asset-add-url is-trailing">
+        {onAddByUrl ? (
+          <>
+            <span className="asset-add-url-lead">Or add by </span>
+            <button type="button" className="asset-add-url-btn" onClick={onAddByUrl}>
+              URL
+            </button>
+            <InfoTooltip>{MANUAL_URL_LIMITATIONS}</InfoTooltip>
+          </>
+        ) : null}
+        {onPasteValue ? (
+          <>
+            {onAddByUrl ? <span className="asset-add-url-lead"> · </span> : null}
+            <button type="button" className="asset-add-url-btn" onClick={runPasteValue}>
+              Paste value
+            </button>
+          </>
+        ) : null}
+        {valueFeedback === "pasted" ? (
+          <span className="copy-feedback" aria-live="polite">
+            Pasted
+          </span>
+        ) : null}
+        {pasteErrorCopy ? (
+          <span className="paste-feedback is-error" aria-live="polite">
+            {pasteErrorCopy.label}
+            <InfoTooltip>{pasteErrorCopy.detail}</InfoTooltip>
+          </span>
+        ) : null}
+      </div>
+    ) : null;
 
   const rowIdAtClientY = (clientY: number): string | undefined => {
     const list = listRef.current;
@@ -694,15 +826,7 @@ export function CompactPicker({
                 </span>
                 {`Choose ${assetWord}`}
               </button>
-              {onAddByUrl ? (
-                <div className="asset-add-url is-trailing">
-                  <span className="asset-add-url-lead">Or add by </span>
-                  <button type="button" className="asset-add-url-btn" onClick={onAddByUrl}>
-                    URL
-                  </button>
-                  <InfoTooltip>{MANUAL_URL_LIMITATIONS}</InfoTooltip>
-                </div>
-              ) : null}
+              {urlPasteActions}
             </li>
           ) : (
           ordered.map((asset) => {
@@ -776,9 +900,14 @@ export function CompactPicker({
                   ) : null}
                   <figure className="asset-preview is-desktop">
                     <span
-                      className={["asset-thumb", rowFocused && (!showMobile || activeViewport === "desktop") ? "is-active" : ""]
+                      className={[
+                        "asset-thumb",
+                        desktopThumb?.fit ? "is-fit" : "",
+                        rowFocused && (!showMobile || activeViewport === "desktop") ? "is-active" : "",
+                      ]
                         .filter(Boolean)
                         .join(" ")}
+                      style={desktopThumb?.letterbox ? { background: desktopThumb.letterbox } : undefined}
                       role={selectable ? "button" : undefined}
                       tabIndex={selectable ? 0 : undefined}
                       aria-pressed={selectable ? rowFocused && (!showMobile || activeViewport === "desktop") : undefined}
@@ -808,12 +937,14 @@ export function CompactPicker({
                           fallback={asset.sourceUrl}
                           objectPosition={desktopThumb?.objectPosition ?? "50% 50%"}
                           mirror={desktopThumb?.mirror}
+                          fit={desktopThumb?.fit}
+                          letterbox={desktopThumb?.letterbox}
                         />
                       )}
                       {thumbMark}
                     </span>
                     {linked ? (
-                      <span className="thumb-link" title="Desktop and mobile match">
+                      <span className="thumb-link" title="Identical to desktop">
                         <HorizontalLinkIcon />
                       </span>
                     ) : null}
@@ -843,6 +974,7 @@ export function CompactPicker({
                           else if (pairActions) openPicker(undefined, asset.id);
                           else openPicker();
                         }}
+                        onCopyValue={onCopyValue ? () => onCopyValue(asset.id) : undefined}
                       />
                       <IconButton
                         label={pairActions ? "Remove desktop and mobile assets" : "Remove"}
@@ -895,17 +1027,21 @@ export function CompactPicker({
                       ) : null}
                     </div>
                   ) : showMobile ? (
-                  <figure className="asset-preview is-mobile">
+                  <figure className={`asset-preview is-mobile${linked ? " is-same" : ""}`}>
                     <span
                       className={[
                         "asset-thumb",
+                        mobileThumb?.fit ? "is-fit" : "",
+                        linked ? "is-same" : "",
                         focused && activeViewport === "mobile" ? "is-active" : "",
                       ]
                         .filter(Boolean)
                         .join(" ")}
+                      style={mobileThumb?.letterbox ? { background: mobileThumb.letterbox } : undefined}
                       role={selectable ? "button" : undefined}
                       tabIndex={selectable ? 0 : undefined}
                       aria-pressed={selectable ? focused && activeViewport === "mobile" : undefined}
+                      title={linked ? "Identical to desktop" : undefined}
                       onClick={(event) => {
                         event.stopPropagation();
                         onFocus(asset.id, "mobile");
@@ -927,8 +1063,15 @@ export function CompactPicker({
                           fallback={asset.sourceUrl}
                           objectPosition={mobileThumb?.objectPosition ?? "50% 50%"}
                           mirror={mobileThumb?.mirror}
+                          fit={mobileThumb?.fit}
+                          letterbox={mobileThumb?.letterbox}
                         />
                       )}
+                      {linked ? (
+                        <span className="asset-same-label" aria-hidden>
+                          Identical to desktop
+                        </span>
+                      ) : null}
                       {thumbMark}
                     </span>
                     <ThumbCaption caption={mobileThumb?.caption}>
@@ -1030,6 +1173,7 @@ export function CompactPicker({
                             if (manual && onReplaceDesktopUrl) onReplaceDesktopUrl(asset.id);
                             else openPicker();
                           }}
+                          onCopyValue={onCopyValue ? () => onCopyValue(asset.id) : undefined}
                         />
                         <IconButton
                           label="Remove"
@@ -1061,6 +1205,7 @@ export function CompactPicker({
                               if (manual && onReplaceDesktopUrl) onReplaceDesktopUrl(asset.id);
                               else openPicker(undefined, asset.id);
                             }}
+                            onCopyValue={onCopyValue ? () => onCopyValue(asset.id) : undefined}
                           />
                           <IconButton
                             label="Remove desktop and mobile assets"
@@ -1150,15 +1295,7 @@ export function CompactPicker({
                 </span>
                 {`Add ${assetWord}`}
               </button>
-              {onAddByUrl ? (
-                <div className="asset-add-url is-trailing">
-                  <span className="asset-add-url-lead">Or add by </span>
-                  <button type="button" className="asset-add-url-btn" onClick={onAddByUrl}>
-                    URL
-                  </button>
-                  <InfoTooltip>{MANUAL_URL_LIMITATIONS}</InfoTooltip>
-                </div>
-              ) : null}
+              {urlPasteActions}
             </li>
           ) : null}
           </ul>
@@ -1301,6 +1438,25 @@ function CopyIcon() {
         stroke="currentColor"
         strokeWidth="1.4"
       />
+    </svg>
+  );
+}
+
+/** `{}` — copy the field asset JSON value (not a delivery URL). */
+function CopyValueIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+      <text
+        x="8"
+        y="12"
+        textAnchor="middle"
+        fill="currentColor"
+        fontSize="11"
+        fontWeight="700"
+        fontFamily="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+      >
+        {"{}"}
+      </text>
     </svg>
   );
 }

@@ -33,7 +33,7 @@ const TYPE_LABELS: Record<ManualAssetType, string> = {
 };
 
 const LIMITATIONS =
-  "Paste a direct http(s) file URL for images and documents. Videos must be a YouTube or Vimeo link or embed code, or a Bynder file on assets.deltafaucet.com (saved like a Compact View pick). Linked URL images/documents have no Bynder crop, focal point, or render profiles. Videos do not store alt text; YouTube and Vimeo also omit presentation and playback settings.";
+  "Paste a direct http(s) file URL. Files on assets.deltafaucet.com (/asset/… or /transform/…) are saved like a Compact View pick (DAT crop for images, download/thumbnail for documents, playback for videos). Other image and document URLs stay as linked files with no Bynder crop. Videos may also be a YouTube or Vimeo link or embed (no alt; embeds omit presentation and playback settings).";
 
 export function ManualUrlDialog({
   open,

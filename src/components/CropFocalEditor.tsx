@@ -9,6 +9,7 @@ import {
   ratioNumber,
 } from "../lib/bynder/customAspect";
 import { fitPreviewBox } from "../lib/bynder/composeDatUrl";
+import { fitLetterboxCss } from "../lib/bynder/assetUi";
 import { coverLayout, focalPointFromFramePointer, offsetFromFocal } from "../lib/bynder/coverLayout";
 import { ImageSpinner } from "./ImageSpinner";
 import "./FocalPointCanvas.css";
@@ -22,6 +23,8 @@ interface CropFocalEditorProps {
   /** Left-right mirror. The stored focal point stays in the original file's coordinates. */
   mirror?: boolean;
   onChange: (point: FocalPoint) => void;
+  /** `src` is the finished Fit transform, letterbox included. Fill still loads the full image. */
+  fitImage?: boolean;
   /** Right-edge drag sets the aspect ratio. The bottom edge stays fixed. */
   customAspect?: boolean;
   onAspectChange?: (aspectRatio: string) => void;
@@ -34,6 +37,7 @@ export function CropFocalEditor({
   transform,
   mirror = false,
   onChange,
+  fitImage = false,
   customAspect = false,
   onAspectChange,
 }: CropFocalEditorProps) {
@@ -80,8 +84,10 @@ export function CropFocalEditor({
     return () => observer.disconnect();
   }, []);
 
+  const isFit = (transform.operation || "fill") === "fit";
   const layout = coverLayout(natural.w, natural.h, frameW, frameH);
-  const offset = offsetFromFocal(focalPoint, layout, frameW, frameH);
+  const offset = isFit || fitImage ? { x: 0, y: 0 } : offsetFromFocal(focalPoint, layout, frameW, frameH);
+  const letterbox = fitLetterboxCss(transform);
 
   const publishAspect = (next: number, height: number) => {
     const ratio = aspectRatioForConceptual(next, height);
@@ -129,6 +135,7 @@ export function CropFocalEditor({
   };
 
   const placeFocal = (event: PointerEvent<HTMLDivElement>) => {
+    if (isFit) return;
     const frame = frameRef.current;
     if (!frame) return;
     onChange(
@@ -146,6 +153,7 @@ export function CropFocalEditor({
   };
 
   const onMarkerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (isFit) return;
     event.stopPropagation();
     event.preventDefault();
     placingRef.current = true;
@@ -154,7 +162,7 @@ export function CropFocalEditor({
   };
 
   const onFrameDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
+    if (isFit || event.button !== 0) return;
     placingRef.current = true;
     event.currentTarget.setPointerCapture(event.pointerId);
     placeFocal(event);
@@ -185,10 +193,11 @@ export function CropFocalEditor({
       >
       <div
         ref={frameRef}
-        className="crop-editor"
+        className={`crop-editor${isFit ? " is-fit" : ""}`}
         style={{
           width: frameW,
           height: frameH,
+          ...(letterbox ? { background: letterbox } : {}),
         }}
         onPointerDown={onFrameDown}
         onPointerMove={onPointerMove}
@@ -199,17 +208,22 @@ export function CropFocalEditor({
         <div className={mirror ? "crop-mirror is-mirrored" : "crop-mirror"}>
         <div
           className={`crop-image-layer${loaded ? "" : " is-loading"}`}
-          style={{
-            width: layout.dispW,
-            height: layout.dispH,
-            transform: `translate(${offset.x}px, ${offset.y}px)`,
-          }}
+          style={
+            fitImage
+              ? { width: "100%", height: "100%" }
+              : {
+                  width: isFit ? "100%" : layout.dispW,
+                  height: isFit ? "100%" : layout.dispH,
+                  transform: isFit ? undefined : `translate(${offset.x}px, ${offset.y}px)`,
+                }
+          }
         >
           <img
             ref={imageRef}
             src={src}
             alt={alt ?? "Bynder image"}
             draggable={false}
+            style={fitImage || isFit ? { width: "100%", height: "100%", objectFit: fitImage ? "fill" : "contain" } : undefined}
             onLoad={(event) => {
               setLoaded(true);
               setNatural({
@@ -219,12 +233,14 @@ export function CropFocalEditor({
             }}
             onError={() => setLoaded(true)}
           />
-          <div
-            className="focal-crosshair is-handle"
-            style={{ left: `${focalPoint.x * 100}%`, top: `${focalPoint.y * 100}%` }}
-            onPointerDown={onMarkerDown}
-            aria-hidden
-          />
+          {isFit ? null : (
+            <div
+              className="focal-crosshair is-handle"
+              style={{ left: `${focalPoint.x * 100}%`, top: `${focalPoint.y * 100}%` }}
+              onPointerDown={onMarkerDown}
+              aria-hidden
+            />
+          )}
         </div>
         </div>
       </div>

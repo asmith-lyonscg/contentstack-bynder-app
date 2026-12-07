@@ -17,6 +17,7 @@ import {
   applyProfileTransform,
   asProfileSettings,
   originalProfileSettings,
+  profileOperation,
   viewportAssetSize,
 } from "./profiles";
 import {
@@ -24,6 +25,7 @@ import {
   DEFAULT_TRANSFORM,
   type AdditionalFieldDefinition,
   type BynderImageSettings,
+  type ExtendBackgroundMode,
   type FocalPoint,
   type MobileViewportSettings,
   type OriginalAssetSize,
@@ -57,12 +59,30 @@ function asFocalPoint(value: unknown): FocalPoint {
   });
 }
 
+function asExtendBackground(value: unknown): ExtendBackgroundMode | null {
+  if (value === "auto" || value === "transparent" || value === "black" || value === "white" || value === "custom") {
+    return value;
+  }
+  return null;
+}
+
 /**
  * Author choices from an in-memory `transform` or the flat v2 keys. Aspect, format, and quality
- * start at the defaults; `buildSettingsPayload` replaces them with the profile's. The operation is Fill.
+ * start at the defaults; `buildSettingsPayload` replaces them with the profile's.
  */
-function asTransform(_value: unknown): TransformSettings {
-  return { ...DEFAULT_TRANSFORM, operation: "fill" };
+function asTransform(value: unknown): TransformSettings {
+  const raw = isRecord(value) ? value : {};
+  const operation = profileOperation(
+    typeof raw.operation === "string" ? raw.operation : null
+  );
+  const extendBackground = operation === "fit" ? asExtendBackground(raw.extendBackground) : null;
+  const extendBackgroundColor = typeof raw.extendBackgroundColor === "string" ? raw.extendBackgroundColor : null;
+  return {
+    ...DEFAULT_TRANSFORM,
+    operation,
+    ...(extendBackground && extendBackground !== "auto" ? { extendBackground } : {}),
+    ...(extendBackground === "custom" && extendBackgroundColor ? { extendBackgroundColor } : {}),
+  };
 }
 
 function asViewportCrop(value: unknown): ViewportCropSettings | undefined {
@@ -308,12 +328,23 @@ function readSavedProfile(raw: Record<string, unknown>): { profile?: string; pro
   };
 }
 
-/** Saved per viewport: Fill, a focal point only when it is not the center, and mirror only when on. */
+/** Saved per viewport: Fill or Fit, a focal point only when it is not the center, and mirror only when on. */
 function persistedCrop(slice: ViewportCropSettings): Record<string, unknown> {
+  const transform = slice.transform ?? DEFAULT_TRANSFORM;
+  const operation = profileOperation(transform.operation);
   const focalPoint = normalizeFocalPoint(slice.focalPoint);
-  const out: Record<string, unknown> = { operation: "fill" };
-  if (focalPoint.x !== 0.5 || focalPoint.y !== 0.5) out.focalPoint = focalPoint;
+  const out: Record<string, unknown> = { operation };
+  // Fit ignores the focal point; Fill omits the center default.
+  if (operation !== "fit" && (focalPoint.x !== 0.5 || focalPoint.y !== 0.5)) {
+    out.focalPoint = focalPoint;
+  }
   if (slice.mirror) out.mirror = true;
+  if (operation === "fit" && transform.extendBackground && transform.extendBackground !== "auto") {
+    out.extendBackground = transform.extendBackground;
+    if (transform.extendBackground === "custom" && transform.extendBackgroundColor) {
+      out.extendBackgroundColor = transform.extendBackgroundColor;
+    }
+  }
   return out;
 }
 
@@ -630,6 +661,13 @@ export function stashActiveCrop(settings: BynderImageSettings, assetId?: string)
           ? { ...existing, ...desktop, mobile: mobileLive }
           : linkedToDesktop
         : { ...existing, ...live, mobile: existing.mobile };
+    // Spreading live/desktop onto existing does not remove a prior `mirror: true`.
+    // Clear it when the crop being written is unmirrored (toggle off).
+    if (viewport === "desktop") {
+      if (!live.mirror) delete withLive.mirror;
+    } else if (withLive.mobile && !live.mirror) {
+      delete withLive.mobile.mirror;
+    }
     const separateMobile = Boolean(existing.differentMobileAsset || existing.mobile?.id);
     if (viewport === "mobile" && separateMobile) {
       withLive.alt = existing.alt;

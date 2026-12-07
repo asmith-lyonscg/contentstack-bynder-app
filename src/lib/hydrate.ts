@@ -1,4 +1,5 @@
 import { applyCropConfig, applyCropConfigToAssets, withActiveProfile } from "./fieldConfig";
+import { promoteSavedAsset } from "./manualUrl";
 import { CUSTOM_PROFILE_ID } from "./profiles";
 import { buildSettingsPayload, parseSavedSettings, persistedPayload } from "./settings";
 import type { AdditionalFieldDefinition, BynderImageSettings, CropFieldConfig } from "./types";
@@ -84,7 +85,8 @@ export function hydrateFieldValue(raw: unknown, options: HydrateOptions): Hydrat
   const saved = parseSavedSettings(raw);
   const { cropConfig, missingProfile } = resolveEntryProfile(saved, options.cropConfig);
   const desktopMobileMode = cropConfig.desktopMobileMode !== false;
-  const assets = applyCropConfigToAssets(saved.assets, cropConfig);
+  const promoted = (saved.assets ?? []).map(promoteSavedAsset);
+  const assets = applyCropConfigToAssets(promoted, cropConfig);
   const built = buildSettingsPayload(
     {
       ...saved,

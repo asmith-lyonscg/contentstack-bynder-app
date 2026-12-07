@@ -74,6 +74,31 @@ describe("buildSettingsPayload", () => {
     expect(saved.assets[0]).not.toHaveProperty("mirror");
   });
 
+  it("saves Fit with a letterbox color and omits focal point", () => {
+    const current = emptySettings();
+    current.assets = [
+      {
+        id: "a",
+        transformBaseUrl: "https://x/t/a",
+        focalPoint: { x: 0.2, y: 0.8 },
+        transform: {
+          ...DEFAULT_TRANSFORM,
+          operation: "fit",
+          extendBackground: "black",
+        },
+      },
+    ];
+    const saved = persistedPayload(buildSettingsPayload(current, { assets: current.assets, profileSettings: HERO })) as {
+      assets: Record<string, unknown>[];
+    };
+    expect(saved.assets[0]).toMatchObject({
+      operation: "fit",
+      extendBackground: "black",
+    });
+    expect(saved.assets[0]).not.toHaveProperty("focalPoint");
+    expect(parseSavedSettings(saved).assets?.[0].transform?.operation).toBe("fit");
+  });
+
   it("saves mirror only when the image is mirrored", () => {
     const current = emptySettings();
     current.mirror = true;
@@ -370,6 +395,27 @@ describe("stashActiveCrop", () => {
       transform: { width: 800 },
     });
     expect(next.assets?.[0].mobile).toBeUndefined();
+  });
+
+  it("clears mirror on the asset when the live editor turns Mirror off", () => {
+    const settings = emptySettings();
+    settings.assets = [
+      {
+        id: "asset-a",
+        webImage: { url: "https://cdn.example/a.jpg" },
+        focalPoint: { x: 0.5, y: 0.5 },
+        transform: { ...DEFAULT_TRANSFORM },
+        mirror: true,
+      },
+    ];
+    settings.activeAssetId = "asset-a";
+    // Live settings intentionally omit mirror (toggle off).
+    delete settings.mirror;
+    const stashed = stashActiveCrop(settings, "asset-a");
+    expect(stashed.assets?.[0]).not.toHaveProperty("mirror");
+    const rebuilt = buildSettingsPayload(stashed, { assets: stashed.assets });
+    expect(rebuilt).not.toHaveProperty("mirror");
+    expect(rebuilt.assets?.[0]).not.toHaveProperty("mirror");
   });
 
   it("writes a mobile override when the live viewport is mobile", () => {

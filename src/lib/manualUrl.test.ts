@@ -9,8 +9,10 @@ import {
   isYouTubeOrVimeoUrl,
   manualAspectWarnings,
   parseBynderAssetCdnUrl,
+  parseBynderCdnFileUrl,
   parseManualUrl,
   parseVideoInput,
+  promoteSavedAsset,
   withManualFileUrl,
 } from "./manualUrl";
 
@@ -101,6 +103,35 @@ describe("parseBynderAssetCdnUrl", () => {
       parseBynderAssetCdnUrl("https://cdn.example.com/asset/24c6fbf2-3b38-4307-b2b8-da43a35bdf24/clip.mp4")
     ).toBeUndefined();
   });
+
+  it("parseBynderCdnFileUrl accepts /transform/ paths", () => {
+    expect(
+      parseBynderCdnFileUrl(
+        "https://assets.deltafaucet.com/transform/24c6fbf2-3b38-4307-b2b8-da43a35bdf24/hero.jpg"
+      )
+    ).toMatchObject({
+      id: "24c6fbf2-3b38-4307-b2b8-da43a35bdf24",
+      kind: "transform",
+    });
+  });
+});
+
+describe("promoteSavedAsset", () => {
+  it("upgrades a leftover manual CDN image on load", () => {
+    const next = promoteSavedAsset({
+      id: "url-old",
+      type: "IMAGE",
+      source: "url",
+      webImage: {
+        url: "https://assets.deltafaucet.com/asset/24c6fbf2-3b38-4307-b2b8-da43a35bdf24/hero.jpg",
+      },
+      alt: "Sink",
+    });
+    expect(next.id).toBe("24c6fbf2-3b38-4307-b2b8-da43a35bdf24");
+    expect(next.source).toBeUndefined();
+    expect(next.alt).toBe("Sink");
+    expect(next.transformBaseUrl).toContain("/transform/");
+  });
 });
 
 describe("inferManualAssetType", () => {
@@ -168,6 +199,48 @@ describe("createManualUrlAsset", () => {
       webImage: { url },
       video: { autoplay: true, muted: true, controls: true, loop: false },
     });
+    expect(asset).not.toHaveProperty("source");
+  });
+
+  it("promotes Bynder CDN image to a DAT transform URL", () => {
+    const asset = createManualUrlAsset({
+      url: "https://assets.deltafaucet.com/asset/24c6fbf2-3b38-4307-b2b8-da43a35bdf24/hero.jpg",
+      type: "IMAGE",
+    });
+    expect(asset).toMatchObject({
+      id: "24c6fbf2-3b38-4307-b2b8-da43a35bdf24",
+      type: "IMAGE",
+      transformBaseUrl:
+        "https://assets.deltafaucet.com/transform/24c6fbf2-3b38-4307-b2b8-da43a35bdf24/hero.jpg",
+      alt: "",
+    });
+    expect(asset).not.toHaveProperty("source");
+    expect(asset).not.toHaveProperty("webImage");
+  });
+
+  it("promotes a /transform/ image URL as-is", () => {
+    const url =
+      "https://assets.deltafaucet.com/transform/24c6fbf2-3b38-4307-b2b8-da43a35bdf24/hero.jpg?io=x";
+    const asset = createManualUrlAsset({ url, type: "IMAGE" });
+    expect(asset?.transformBaseUrl).toBe(
+      "https://assets.deltafaucet.com/transform/24c6fbf2-3b38-4307-b2b8-da43a35bdf24/hero.jpg"
+    );
+    expect(asset).not.toHaveProperty("source");
+  });
+
+  it("promotes Bynder CDN document with download and thumbnail", () => {
+    const asset = createManualUrlAsset({
+      url: "https://assets.deltafaucet.com/asset/24c6fbf2-3b38-4307-b2b8-da43a35bdf24/Spec.pdf",
+      type: "DOCUMENT",
+    });
+    expect(asset).toMatchObject({
+      id: "24c6fbf2-3b38-4307-b2b8-da43a35bdf24",
+      type: "DOCUMENT",
+      url: "https://assets.deltafaucet.com/asset/24c6fbf2-3b38-4307-b2b8-da43a35bdf24/Spec.pdf",
+      downloadUrl:
+        "https://assets.deltafaucet.com/asset/24c6fbf2-3b38-4307-b2b8-da43a35bdf24/Spec.pdf?download=true",
+    });
+    expect(asset?.thumbnail).toContain("/thumbnail/thul-Spec");
     expect(asset).not.toHaveProperty("source");
   });
 

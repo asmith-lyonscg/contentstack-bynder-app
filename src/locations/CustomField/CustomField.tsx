@@ -25,6 +25,14 @@ import { fitPreviewBox, roundCoord } from "../../lib/bynder/composeDatUrl";
 import { ImageSpinner } from "../../components/ImageSpinner";
 import { ManualUrlDialog, MANUAL_URL_LIMITATIONS, type ManualUrlDialogMode } from "../../components/ManualUrlDialog";
 import {
+  filterClipboardAssetsByTypes,
+  mergePastedAssets,
+  parseAssetClipboard,
+  readAssetClipboardText,
+  serializeAssetClipboard,
+  writeAssetClipboardText,
+} from "../../lib/fieldClipboard";
+import {
   createManualUrlAsset,
   isVideoEmbedUrl,
   manualAspectWarnings,
@@ -1067,6 +1075,72 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
     setUrlDialog({ mode: "add" });
   }, []);
 
+  const onCopyAssetValue = useCallback(async (id: string) => {
+    const asset = savedAssetById(settingsRef.current, id);
+    if (!asset) return;
+    await writeAssetClipboardText(serializeAssetClipboard(asset));
+  }, []);
+
+  const onPasteAssetValue = useCallback(async (): Promise<"pasted" | "empty" | "invalid" | "filtered"> => {
+    const text = await readAssetClipboardText();
+    if (!text?.trim()) return "empty";
+    const parsed = parseAssetClipboard(text);
+    if (!parsed.length) return "invalid";
+    const allowed = filterClipboardAssetsByTypes(parsed, compact.assetTypes);
+    if (!allowed.length) return "filtered";
+
+    const source = settingsRef.current;
+    const maxLimit = Math.max(1, compact.maxLimit || 1);
+    const merged = mergePastedAssets({
+      current: source.assets ?? [],
+      pasted: allowed,
+      maxLimit,
+      focusedId: source.activeAssetId,
+    });
+    const activeId = merged.affectedIds[0] ?? merged.assets[0]?.id;
+    const payload = buildSettingsPayload(
+      {
+        ...source,
+        alt: "",
+        focalPoint: source.focalPoint,
+        transform: source.transform,
+        mirror: undefined,
+      },
+      {
+        assets: merged.assets,
+        activeAssetId: activeId,
+        activeViewport: undefined,
+        profile: source.profile,
+        profileSettings: source.profileSettings ?? cropConfig.active,
+        omitWebImage: persistPolicy.omitWebImage,
+        omitName: persistPolicy.omitName,
+        authorFields: additionalFields.fields,
+      }
+    );
+    const next = desktopMobileMode ? payload : withoutDesktopMobile(payload);
+    settingsRef.current = next;
+    setSettings(next);
+    syncParsedAssets(next.assets ?? []);
+    setEditorOpen(Boolean(activeId));
+    for (const asset of next.assets ?? []) {
+      if (!merged.affectedIds.includes(asset.id)) continue;
+      if (isManualUrlAsset(asset) && !isVideoAsset(asset) && !isDocumentAsset(asset)) {
+        measureAndStore(asset.id, "desktop", manualFileUrl(asset), asset.type);
+      }
+    }
+    return "pasted";
+  }, [
+    additionalFields.fields,
+    compact.assetTypes,
+    compact.maxLimit,
+    cropConfig.active,
+    desktopMobileMode,
+    measureAndStore,
+    persistPolicy.omitName,
+    persistPolicy.omitWebImage,
+    syncParsedAssets,
+  ]);
+
   const onConfirmManualUrl = useCallback(
     (result: { url: string; type: ManualAssetType }) => {
       const dialog = urlDialog;
@@ -1106,7 +1180,12 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
         setSettings(next);
         syncParsedAssets(next.assets ?? []);
         setEditorOpen(true);
-        measureAndStore(created.id, "desktop", result.url, result.type);
+        measureAndStore(
+          created.id,
+          "desktop",
+          created.transformBaseUrl || manualFileUrl(created) || result.url,
+          created.type
+        );
         return;
       }
 
@@ -1579,6 +1658,8 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
   const profileOptions = profileSelectOptions(cropConfig, desktopMobileMode);
   const transformFields = {
     value: editorTransform,
+    datEnabled: datActive,
+    allowFit: cropConfig.allowFit,
     profiles: profileOptions,
     showProfile: profileOptions.length > 0,
     profile: cropConfig.profile ?? "",
@@ -1626,7 +1707,9 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
         ? composeBynderImageUrl(deliveryPayload, { viewport: activeViewport, assetId: focused.id })
         : undefined;
   const copyUrl = activeDatUrl || editorSrc || previewSrc || "";
-  const editorImage = editorSrc || previewSrc || "";
+  const fitPreview =
+    editorTransform.operation === "fit" && activeDatUrl ? activeDatUrl : undefined;
+  const editorImage = fitPreview || editorSrc || previewSrc || "";
   const editorBootKey =
     editorOpen && !focusedIsVideo && !focusedIsDocument ? `${focused?.id ?? ""}:${activeViewport}` : "";
 
@@ -1863,6 +1946,8 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
         onAddByUrl={onAddByUrl}
         onSelectMobileUrl={(id) => chooseMobileUrl(id)}
         onReplaceDesktopUrl={(id) => requestDesktopReplace(id)}
+        onCopyValue={onCopyAssetValue}
+        onPasteValue={onPasteAssetValue}
         deliveryUrls={deliveryUrls}
         mobileFiles={Object.fromEntries(
           (settings.assets ?? [])
@@ -2197,6 +2282,7 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
                       if (activeViewport === "mobile" && focusedSaved?.differentMobileAsset) onRemoveMobileAsset(focused.id);
                       else onCompactRemove(focused.id);
                     }}
+                    onCopyValue={() => onCopyAssetValue(focused.id)}
                   />
                 </div>
               ) : null}
@@ -2292,6 +2378,7 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
                 />
               </div>
               ) : null}
+              {editorTransform.operation === "fit" ? null : (
               <div className="field-group">
                 <div className="panel-title">
                   <span className="panel-title-label">Edit Crop &amp; Focal Point</span>
@@ -2366,6 +2453,7 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
                 </div>
                 ) : null}
               </div>
+              )}
                 </div>
               </div>
               {editorHost ? null : <div className="field-group">
@@ -2426,6 +2514,7 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
                 focalPoint={settings.focalPoint}
                 transform={editorTransform}
                 mirror={settings.mirror === true}
+                fitImage={Boolean(fitPreview)}
                 customAspect={isCustomProfile(cropConfig.profile)}
                 onAspectChange={onCustomAspect}
                 onChange={onFocalChange}
@@ -2455,6 +2544,7 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
                       if (activeViewport === "mobile" && focusedSaved?.differentMobileAsset) onRemoveMobileAsset(focused.id);
                       else onCompactRemove(focused.id);
                     }}
+                    onCopyValue={() => onCopyAssetValue(focused.id)}
                   />
                 </div>
               ) : null}

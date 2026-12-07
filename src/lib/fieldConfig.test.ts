@@ -419,6 +419,9 @@ describe("resolveCropConfig", () => {
     expect(resolveCropConfig({}, APP_PROFILES).allowCustomAspect).toBe(false);
     expect(resolveCropConfig({ allowCustomAspect: true }, APP_PROFILES).allowCustomAspect).toBe(true);
     expect(resolveCropConfig({}, { allowCustomAspect: true }).allowCustomAspect).toBe(false);
+    expect(resolveCropConfig({}, APP_PROFILES).allowFit).toBe(false);
+    expect(resolveCropConfig({ allowFit: true }, APP_PROFILES).allowFit).toBe(true);
+    expect(resolveCropConfig({}, { allowFit: true }).allowFit).toBe(true);
   });
 
   it("shares a crop only when desktop and mobile aspects match, or there is no profile", () => {

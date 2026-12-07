@@ -135,7 +135,7 @@ describe("CompactPicker actions column", () => {
       ],
     });
     expect(document).toContain("(Separate mobile asset not supported.)");
-    expect(document).not.toContain("Same as desktop");
+    expect(document).not.toContain("Identical to desktop");
   });
 
   it("shows the thumbnail hover actions in desktop-only mode", () => {

@@ -4,6 +4,10 @@
   gap: 8px;
 }
 
+.crop-editor.is-fit {
+  cursor: default;
+}
+
 .crop-editor-canvas.is-custom {
   position: relative;
   width: 100%;

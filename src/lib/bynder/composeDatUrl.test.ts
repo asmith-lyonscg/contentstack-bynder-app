@@ -63,6 +63,41 @@ describe("css crop box", () => {
 describe("composeDatUrl", () => {
   const base = "https://portal.bynder.com/transform/abc123/hero.jpg";
 
+  it("builds a fit/extend URL without a focus point", () => {
+    const url = composeDatUrl(base, {
+      focalPoint: { x: 0.35, y: 0.42 },
+      transform: { operation: "fit", width: 800, height: 600, format: "png", quality: 80 },
+    });
+    expect(url).toContain("io=transform:extend,width:800,height:600,background:auto");
+    expect(url).toContain("format=png");
+    expect(url).not.toContain("quality=");
+    expect(url).not.toContain("focuspoint=");
+  });
+
+  it("adds extend background for Fit letterbox colors", () => {
+    expect(
+      composeDatUrl(base, {
+        transform: {
+          operation: "fit",
+          width: 110,
+          height: 100,
+          extendBackground: "transparent",
+        },
+      })
+    ).toContain("io=transform:extend,width:110,height:100,background:00000000");
+    expect(
+      composeDatUrl(base, {
+        transform: {
+          operation: "fit",
+          width: 110,
+          height: 100,
+          extendBackground: "custom",
+          extendBackgroundColor: "#1a2b3c",
+        },
+      })
+    ).toContain("background:1a2b3c");
+  });
+
   it("builds a fill URL with focuspoint, format, and quality", () => {
     const url = composeDatUrl(base, {
       focalPoint: { x: 0.35, y: 0.42 },

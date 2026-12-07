@@ -449,25 +449,40 @@ export function viewportImageSize(aspect: string | undefined, size?: OriginalAss
   return aspectRatio ? { aspectRatio } : {};
 }
 
-/** The profile sets aspect, format, and quality. The site chooses the request widths. */
+/** Keep Fit only when the field allows it; everything else (including legacy scale/crop) is Fill. */
+export function profileOperation(
+  operation: TransformSettings["operation"] | string | null | undefined,
+  allowFit = true
+): TransformSettings["operation"] {
+  return allowFit && operation === "fit" ? "fit" : "fill";
+}
+
+/** The profile sets aspect, format, and quality. The author keeps operation and letterbox. */
 export function applyProfileTransform(
   transform: TransformSettings,
   profile: ProfileSettings,
   viewport: ViewportKind,
   desktopMobileMode = true,
-  size?: OriginalAssetSize
+  size?: OriginalAssetSize,
+  allowFit = true
 ): TransformSettings {
   const slice = profile[desktopMobileMode && viewport === "mobile" ? "mobile" : "desktop"];
   const image = viewportImageSize(slice, size);
-  return {
+  const operation = profileOperation(transform.operation, allowFit);
+  const next: TransformSettings = {
     ...transform,
-    operation: "fill",
+    operation,
     aspect: image.aspectRatio ?? null,
     width: null,
     height: null,
     format: profile.format,
     quality: profile.quality,
   };
+  if (operation !== "fit") {
+    delete next.extendBackground;
+    delete next.extendBackgroundColor;
+  }
+  return next;
 }
 
 /** Default srcset steps. Each step is capped so neither side passes `maxDimension`. */

@@ -1,4 +1,4 @@
-import type { FocalPoint, ProfileSettings, ViewportKind } from "../lib/types";
+import type { DatOperation, ExtendBackgroundMode, FocalPoint, ProfileSettings, ViewportKind } from "../lib/types";
 import { datQueryForWidth, joinDatUrl, normalizeFocalPoint } from "../lib/bynder/composeDatUrl";
 import {
   asProfileSettings,
@@ -49,6 +49,9 @@ interface ResolvedSlice {
   webImage?: string;
   focalPoint: FocalPoint;
   mirror: boolean;
+  operation: DatOperation;
+  extendBackground?: ExtendBackgroundMode;
+  extendBackgroundColor?: string;
   profile: ProfileSettings;
   image: ViewportImageSize;
   origWidth?: number;
@@ -78,11 +81,25 @@ function resolveSlice(value: unknown, options?: BynderImageOptions): ResolvedSli
     origWidth: positive(file.origWidth),
     origHeight: positive(file.origHeight),
   });
+  const operation = crop.operation === "fit" ? "fit" : "fill";
+  const extendBackground =
+    operation === "fit" &&
+    (crop.extendBackground === "transparent" ||
+      crop.extendBackground === "black" ||
+      crop.extendBackground === "white" ||
+      crop.extendBackground === "custom")
+      ? crop.extendBackground
+      : undefined;
   return {
     base: asString(file.transformBaseUrl),
     webImage: asString(asRecord(file.webImage)?.url),
     focalPoint: normalizeFocalPoint({ x: Number(point?.x ?? 0.5), y: Number(point?.y ?? 0.5) }),
     mirror: crop.mirror === true,
+    operation,
+    ...(extendBackground ? { extendBackground } : {}),
+    ...(extendBackground === "custom" && asString(crop.extendBackgroundColor)
+      ? { extendBackgroundColor: asString(crop.extendBackgroundColor) }
+      : {}),
     profile,
     image,
     origWidth: positive(file.origWidth),
@@ -99,6 +116,9 @@ function urlForWidth(slice: ResolvedSlice, width: number): string | undefined {
       {
         focalPoint: slice.focalPoint,
         mirror: slice.mirror,
+        operation: slice.operation,
+        extendBackground: slice.extendBackground,
+        extendBackgroundColor: slice.extendBackgroundColor,
       },
       { aspectRatio: slice.image.aspectRatio, format: slice.profile.format, quality: slice.profile.quality },
       width

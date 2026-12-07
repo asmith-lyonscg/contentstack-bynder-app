@@ -49,6 +49,77 @@ describe("listThumbForAsset", () => {
     expect(thumb.aspectW).toBe(16);
     expect(thumb.aspectH).toBe(9);
     expect(thumb.caption).toBe("16:9 · WebP");
+    expect(thumb.fit).toBeUndefined();
+  });
+
+  it("loads a Fit DAT extend URL with letterbox baked in", () => {
+    const thumb = listThumbForAsset({
+      asset,
+      datAllowed: true,
+      slot: { width: 300, height: 200 },
+      live: {
+        transform: {
+          ...DEFAULT_TRANSFORM,
+          operation: "fit",
+          width: 1200,
+          height: 675,
+          aspect: "16:9",
+          extendBackground: "black",
+        },
+      },
+    });
+    expect(thumb.fit).toBe("dat");
+    expect(thumb.objectPosition).toBe("50% 50%");
+    expect(thumb.url).toContain("transform:extend");
+    expect(thumb.url).toContain("background:000000");
+    expect(thumb.url).toContain("width:300");
+    expect(thumb.url).toContain("height:169");
+    expect(thumb.mirror).toBeUndefined();
+  });
+
+  it("bakes mirror into the Fit DAT URL", () => {
+    const thumb = listThumbForAsset({
+      asset,
+      datAllowed: true,
+      live: {
+        mirror: true,
+        transform: {
+          ...DEFAULT_TRANSFORM,
+          operation: "fit",
+          width: 800,
+          height: 600,
+          aspect: "4:3",
+          extendBackground: "white",
+        },
+      },
+    });
+    expect(thumb.fit).toBe("dat");
+    expect(thumb.url).toContain("transform:mirror");
+    expect(thumb.mirror).toBeUndefined();
+  });
+
+  it("falls back to CSS Fit letterbox when DAT is off", () => {
+    const thumb = listThumbForAsset({
+      asset: { ...asset, transformBaseUrl: undefined },
+      datAllowed: true,
+      live: {
+        mirror: true,
+        transform: {
+          ...DEFAULT_TRANSFORM,
+          operation: "fit",
+          width: 800,
+          height: 1000,
+          aspect: "4:5",
+          extendBackground: "custom",
+          extendBackgroundColor: "#1a2b3c",
+        },
+      },
+    });
+    expect(thumb.fit).toBe("css");
+    expect(thumb.url).toBe(asset.sourceUrl);
+    expect(thumb.letterbox).toBe("#1a2b3c");
+    expect(thumb.mirror).toBe(true);
+    expect(thumb.objectPosition).toBe("50% 50%");
   });
 
   it("falls back to the original image when there is no transform URL", () => {

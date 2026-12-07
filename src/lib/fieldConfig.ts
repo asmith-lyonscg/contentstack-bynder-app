@@ -176,6 +176,7 @@ export function resolveCropConfig(fieldConfig: unknown, appConfig: unknown): Cro
       ? profileSettingsFrom(profiles[defaultProfile], maxDimension)
       : originalProfileSettings(maxDimension),
     allowCustomAspect: pickBool(fieldConfig, "allowCustomAspect") ?? false,
+    allowFit: pickBool(fieldConfig, "allowFit") ?? pickBool(appConfig, "allowFit") ?? false,
     fieldProfileErrors,
     desktopMobileMode,
   };
@@ -214,7 +215,14 @@ export function applyCropConfig(
   viewport: ViewportKind = "desktop",
   size?: OriginalAssetSize
 ): TransformSettings {
-  return applyProfileTransform(transform, crop.active, viewport, crop.desktopMobileMode !== false, size);
+  return applyProfileTransform(
+    transform,
+    crop.active,
+    viewport,
+    crop.desktopMobileMode !== false,
+    size,
+    crop.allowFit
+  );
 }
 
 /** New asset: centered focal point, Fill. Mobile follows desktop until edited. */

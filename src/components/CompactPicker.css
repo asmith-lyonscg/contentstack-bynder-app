@@ -319,10 +319,13 @@
 }
 
 .asset-caption-actions {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
   margin-left: auto;
+  /* Allow the absolute copy toast to paint above the caption. */
+  overflow: visible;
 }
 
 .asset-caption .thumb-action {
@@ -420,11 +423,43 @@
   background: #e8ecf3;
 }
 
+.asset-thumb.is-same img,
+.asset-thumb.is-same .asset-thumb-empty,
+.asset-thumb.is-same .asset-doc-icon {
+  opacity: 0.28;
+}
+
+.asset-same-label {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  box-sizing: border-box;
+  pointer-events: none;
+  text-align: center;
+  font: 700 9px/1.3 Inter, system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(28, 34, 48, 0.82);
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.95);
+}
+
+.asset-preview.is-same {
+  opacity: 1;
+}
+
 .asset-thumb img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Fit / letterbox: DAT URL is already extended (fill); CSS fallback uses contain. */
+.asset-thumb.is-fit img.is-fit {
+  object-fit: contain;
 }
 
 .asset-thumb img.is-page {
@@ -523,15 +558,40 @@
   white-space: nowrap;
 }
 
-.asset-icon-set {
+.asset-toolbar {
   display: inline-flex;
   align-items: center;
   gap: 2px;
 }
 
+.asset-icon-set,
 .copy-menu {
   position: relative;
   display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.copy-toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  z-index: 8;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: #1a1a2e;
+  color: #fff;
+  font: 600 11px/1 Inter, system-ui, sans-serif;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(16, 18, 28, 0.22);
+}
+
+.copy-toast.is-fading {
+  opacity: 0;
+  transition: opacity 0.35s ease;
 }
 
 .copy-menu-panel {
@@ -581,6 +641,28 @@
 
 .copy-feedback.is-fading {
   opacity: 0;
+}
+
+.paste-feedback.is-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  font: 600 12px/1 Inter, system-ui, sans-serif;
+  color: #9b1c1c;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.paste-feedback.is-error .info-tooltip-btn {
+  border-color: #c45c5c;
+  color: #9b1c1c;
+}
+
+.paste-feedback.is-error .info-tooltip-btn:hover,
+.paste-feedback.is-error .info-tooltip-btn:focus-visible {
+  border-color: #9b1c1c;
+  color: #7a1515;
 }
 
 .asset-name {

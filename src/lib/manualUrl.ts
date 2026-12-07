@@ -1,16 +1,30 @@
+import {
+  documentThumbnailUrl,
+  stripBynderDownloadParam,
+  withBynderDownloadParam,
+} from "./bynder/parseAsset";
 import { aspectRatioFromPixels, sameAspect } from "./profiles";
-import type { SavedBynderAsset, VideoPlayback } from "./types";
+import type { MobileViewportSettings, SavedBynderAsset, VideoPlayback } from "./types";
 
 export type ManualAssetType = "IMAGE" | "VIDEO" | "DOCUMENT";
 
-/** Delta Bynder public asset CDN — video files here become Compact-like assets. */
+/** Delta Bynder public asset CDN — files here can promote to Compact-like assets. */
 export const BYNDER_ASSET_CDN_HOST = "assets.deltafaucet.com";
 
 const VIDEO_EXT = /\.(mp4|webm|mov|m4v|m3u8)(?:$|\?)/i;
 const DOCUMENT_EXT = /\.(pdf|doc|docx|ppt|pptx|xls|xlsx|pages|key|numbers|rtf|txt|odt|ods|odp)(?:$|\?)/i;
 const IMAGE_EXT = /\.(jpe?g|png|gif|webp|avif|svg|bmp|tiff?)(?:$|\?)/i;
-const ASSET_PATH = /^\/asset\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\//i;
+const UUID = "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})";
+const ASSET_PATH = new RegExp(`^/asset/${UUID}/`, "i");
+const TRANSFORM_PATH = new RegExp(`^/transform/${UUID}/`, "i");
 const IFRAME_SRC = /<iframe\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/i;
+
+export type BynderCdnFile = {
+  id: string;
+  url: string;
+  name: string;
+  kind: "asset" | "transform";
+};
 
 export type VideoInputKind = "bynder" | "embed" | "reject";
 
@@ -127,8 +141,14 @@ export function parseVideoInput(raw: string): string | undefined {
   return undefined;
 }
 
-/** Parse `https://assets.deltafaucet.com/asset/{uuid}/…` into id + file URL. */
-export function parseBynderAssetCdnUrl(url: string): { id: string; url: string; name: string } | undefined {
+function cleanCdnUrl(parsed: URL): string {
+  const clean = new URL(parsed.toString());
+  clean.hash = "";
+  return clean.toString();
+}
+
+/** Parse `https://assets.deltafaucet.com/asset|transform/{uuid}/…` into id + file URL. */
+export function parseBynderCdnFileUrl(url: string): BynderCdnFile | undefined {
   let parsed: URL;
   try {
     parsed = new URL(url.trim());
@@ -137,12 +157,39 @@ export function parseBynderAssetCdnUrl(url: string): { id: string; url: string; 
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return undefined;
   if (parsed.hostname.replace(/^www\./i, "").toLowerCase() !== BYNDER_ASSET_CDN_HOST) return undefined;
-  const match = ASSET_PATH.exec(parsed.pathname);
-  if (!match?.[1]) return undefined;
-  const id = match[1].toLowerCase();
-  const clean = new URL(parsed.toString());
-  clean.hash = "";
-  return { id, url: clean.toString(), name: nameFromManualUrl(clean.toString()) };
+  const transform = TRANSFORM_PATH.exec(parsed.pathname);
+  if (transform?.[1]) {
+    const id = transform[1].toLowerCase();
+    const clean = new URL(parsed.toString());
+    clean.search = "";
+    clean.hash = "";
+    return { id, url: clean.toString(), name: nameFromManualUrl(clean.toString()), kind: "transform" };
+  }
+  const asset = ASSET_PATH.exec(parsed.pathname);
+  if (!asset?.[1]) return undefined;
+  const id = asset[1].toLowerCase();
+  return { id, url: cleanCdnUrl(parsed), name: nameFromManualUrl(cleanCdnUrl(parsed)), kind: "asset" };
+}
+
+/** Parse `https://assets.deltafaucet.com/asset/{uuid}/…` into id + file URL. */
+export function parseBynderAssetCdnUrl(url: string): { id: string; url: string; name: string } | undefined {
+  const parsed = parseBynderCdnFileUrl(url);
+  if (!parsed || parsed.kind !== "asset") return undefined;
+  return { id: parsed.id, url: parsed.url, name: parsed.name };
+}
+
+/** DAT base: `/transform/{id}/{file}` (rewrites `/asset/` when needed). */
+export function transformBaseFromBynderCdn(file: BynderCdnFile): string {
+  if (file.kind === "transform") return file.url.replace(/\/+$/, "");
+  try {
+    const parsed = new URL(file.url);
+    parsed.pathname = parsed.pathname.replace(/^\/asset\//i, "/transform/");
+    parsed.search = "";
+    parsed.hash = "";
+    return parsed.toString().replace(/\/+$/, "");
+  } catch {
+    return file.url.replace(/\/asset\//i, "/transform/");
+  }
 }
 
 /**
@@ -241,6 +288,161 @@ export function createBynderVideoFromCdn(
   };
 }
 
+/** Compact-like IMAGE from a CDN `/asset/` or `/transform/` URL (DAT-ready). */
+export function createBynderImageFromCdn(
+  file: BynderCdnFile,
+  extras?: Partial<Pick<SavedBynderAsset, "alt" | "origWidth" | "origHeight" | "name">>
+): SavedBynderAsset {
+  return {
+    id: file.id,
+    name: extras?.name?.trim() || file.name,
+    type: "IMAGE",
+    transformBaseUrl: transformBaseFromBynderCdn(file),
+    alt: typeof extras?.alt === "string" ? extras.alt : "",
+    ...(extras?.origWidth ? { origWidth: extras.origWidth } : {}),
+    ...(extras?.origHeight ? { origHeight: extras.origHeight } : {}),
+  };
+}
+
+/** Compact-like DOCUMENT from a CDN `/asset/` file URL. */
+export function createBynderDocumentFromCdn(
+  file: BynderCdnFile,
+  extras?: Partial<Pick<SavedBynderAsset, "alt" | "name">>
+): SavedBynderAsset {
+  const view = stripBynderDownloadParam(file.url);
+  const thumb = documentThumbnailUrl({ url: view, name: extras?.name || file.name });
+  return {
+    id: file.id,
+    name: extras?.name?.trim() || file.name,
+    type: "DOCUMENT",
+    url: view,
+    downloadUrl: withBynderDownloadParam(view),
+    ...(thumb ? { thumbnail: thumb } : {}),
+    ...(typeof extras?.alt === "string" ? { alt: extras.alt } : {}),
+  };
+}
+
+/**
+ * Promote a Bynder CDN URL to a Compact-like saved asset when the host/path match.
+ * Returns undefined for non-Bynder URLs (caller keeps `source: "url"`).
+ */
+export function promoteBynderCdnAsset(
+  url: string,
+  type: ManualAssetType,
+  options?: { name?: string; videoDefaults?: VideoPlayback; alt?: string }
+): SavedBynderAsset | undefined {
+  if (type === "VIDEO") {
+    const classified = classifyVideoInput(url);
+    if (classified.kind !== "bynder") return undefined;
+    return createBynderVideoFromCdn(classified, options?.videoDefaults);
+  }
+
+  const file = parseBynderCdnFileUrl(url);
+  if (!file) return undefined;
+
+  if (type === "DOCUMENT") {
+    if (file.kind === "transform") return undefined;
+    return createBynderDocumentFromCdn(file, { name: options?.name, alt: options?.alt });
+  }
+
+  // IMAGE: asset or transform path
+  if (file.kind === "asset" && VIDEO_EXT.test(file.url)) return undefined;
+  if (file.kind === "asset" && DOCUMENT_EXT.test(file.url)) {
+    return createBynderDocumentFromCdn(file, { name: options?.name, alt: options?.alt });
+  }
+  return createBynderImageFromCdn(file, { name: options?.name, alt: options?.alt });
+}
+
+function promoteMobileSlice(
+  mobile: MobileViewportSettings,
+  parentType?: string
+): MobileViewportSettings {
+  const url = mobile.webImage?.url || mobile.url || mobile.transformBaseUrl;
+  if (!url || mobile.source !== "url") return mobile;
+
+  const type = (mobile.type?.toUpperCase() === "VIDEO"
+    ? "VIDEO"
+    : mobile.type?.toUpperCase() === "DOCUMENT" || parentType?.toUpperCase() === "DOCUMENT"
+      ? "DOCUMENT"
+      : "IMAGE") as ManualAssetType;
+
+  const promoted = promoteBynderCdnAsset(url, type, {
+    name: mobile.name,
+    videoDefaults: mobile.video,
+    alt: mobile.alt,
+  });
+  if (!promoted) return mobile;
+
+  const next: MobileViewportSettings = {
+    ...mobile,
+    id: promoted.id,
+    name: promoted.name ?? mobile.name,
+    type: promoted.type ?? mobile.type,
+    transformBaseUrl: promoted.transformBaseUrl,
+    webImage: promoted.webImage,
+    url: promoted.url,
+    video: promoted.video ?? mobile.video,
+    alt: promoted.alt ?? mobile.alt,
+  };
+  delete (next as { source?: "url" }).source;
+  if (!next.transformBaseUrl) delete next.transformBaseUrl;
+  if (!next.webImage) delete next.webImage;
+  if (!next.url) delete next.url;
+  return next;
+}
+
+/**
+ * Upgrade a saved row (and nested mobile) when it is still `source: "url"` but points at
+ * the Bynder CDN. Non-Bynder manual URLs are unchanged.
+ */
+export function promoteSavedAsset(asset: SavedBynderAsset): SavedBynderAsset {
+  const type = (asset.type?.toUpperCase() === "VIDEO"
+    ? "VIDEO"
+    : asset.type?.toUpperCase() === "DOCUMENT"
+      ? "DOCUMENT"
+      : "IMAGE") as ManualAssetType;
+
+  let next = asset;
+  if (asset.source === "url") {
+    const url = asset.webImage?.url || asset.url || asset.transformBaseUrl;
+    if (url) {
+      const promoted = promoteBynderCdnAsset(url, type, {
+        name: asset.name,
+        videoDefaults: asset.video,
+        alt: asset.alt,
+      });
+      if (promoted) {
+        next = {
+          ...asset,
+          ...promoted,
+          differentMobileAsset: asset.differentMobileAsset,
+          mobile: asset.mobile,
+          additional: asset.additional,
+          focalPoint: asset.focalPoint,
+          transform: asset.transform,
+          mirror: asset.mirror,
+          origWidth: asset.origWidth ?? promoted.origWidth,
+          origHeight: asset.origHeight ?? promoted.origHeight,
+        };
+        delete next.source;
+      }
+    }
+  }
+
+  if (next.mobile) {
+    const mobile = promoteMobileSlice(next.mobile, next.type);
+    if (mobile !== next.mobile) {
+      next = {
+        ...next,
+        mobile,
+        ...(mobile.id && mobile.id !== asset.mobile?.id ? { differentMobileAsset: true } : {}),
+      };
+    }
+  }
+
+  return next;
+}
+
 export function createManualUrlAsset(input: {
   url: string;
   type: ManualAssetType;
@@ -264,6 +466,12 @@ export function createManualUrlAsset(input: {
 
   const url = parseManualUrl(input.url);
   if (!url) return null;
+
+  const promoted = promoteBynderCdnAsset(url, input.type, {
+    name: input.name,
+    videoDefaults: input.videoDefaults,
+  });
+  if (promoted) return promoted;
 
   const id = newManualAssetId();
   const name = input.name?.trim() || nameFromManualUrl(url);
@@ -420,6 +628,22 @@ export function withManualFileUrl(
   if (!nextUrl) return null;
 
   if (viewport === "desktop") {
+    const promoted = promoteBynderCdnAsset(nextUrl, type, {
+      name: asset.name,
+      alt: asset.alt,
+      videoDefaults: asset.video,
+    });
+    if (promoted) {
+      return {
+        ...promoted,
+        differentMobileAsset: asset.differentMobileAsset,
+        mobile: asset.mobile,
+        additional: asset.additional,
+        alt: asset.alt ?? promoted.alt,
+        origWidth: asset.origWidth,
+        origHeight: asset.origHeight,
+      };
+    }
     if (type === "DOCUMENT") {
       return { ...asset, source: "url", url: nextUrl, name: asset.name || nameFromManualUrl(nextUrl) };
     }
@@ -431,7 +655,35 @@ export function withManualFileUrl(
     };
   }
 
-  const mobileType = asset.mobile?.type ?? asset.type;
+  const mobileType = (asset.mobile?.type?.toUpperCase() === "DOCUMENT" || type === "DOCUMENT"
+    ? "DOCUMENT"
+    : asset.mobile?.type?.toUpperCase() === "VIDEO"
+      ? "VIDEO"
+      : "IMAGE") as ManualAssetType;
+  const promotedMobile = promoteBynderCdnAsset(nextUrl, mobileType, {
+    name: asset.mobile?.name,
+    alt: asset.mobile?.alt,
+    videoDefaults: asset.mobile?.video ?? asset.video,
+  });
+  if (promotedMobile) {
+    const mobile: MobileViewportSettings = {
+      ...(asset.mobile ?? {}),
+      id: promotedMobile.id,
+      name: promotedMobile.name,
+      type: promotedMobile.type,
+      transformBaseUrl: promotedMobile.transformBaseUrl,
+      webImage: promotedMobile.webImage,
+      url: promotedMobile.url,
+      video: promotedMobile.video ?? asset.mobile?.video,
+      alt: promotedMobile.alt ?? asset.mobile?.alt,
+    };
+    delete (mobile as { source?: "url" }).source;
+    if (!mobile.transformBaseUrl) delete mobile.transformBaseUrl;
+    if (!mobile.webImage) delete mobile.webImage;
+    if (!mobile.url) delete mobile.url;
+    return { ...asset, differentMobileAsset: true, mobile };
+  }
+
   const mobileBase = {
     ...(asset.mobile ?? {}),
     id: asset.mobile?.id ?? newManualAssetId(),
@@ -439,7 +691,7 @@ export function withManualFileUrl(
     type: mobileType,
     name: asset.mobile?.name || nameFromManualUrl(nextUrl),
   };
-  if (type === "DOCUMENT" || mobileType?.toUpperCase() === "DOCUMENT") {
+  if (mobileType === "DOCUMENT") {
     return {
       ...asset,
       differentMobileAsset: true,

@@ -5,7 +5,7 @@ import {
   type ParsedBynderAsset,
   type TransformSettings,
 } from "../types";
-import { normalizeFocalPoint, parseAspect } from "./composeDatUrl";
+import { composeDatUrl, cssCropBox, normalizeFocalPoint, parseAspect } from "./composeDatUrl";
 import { embedPosterUrl, isVideoEmbedUrl } from "../manualUrl";
 import { isDocumentAsset, isManualUrlAsset, isVideoAsset } from "./parseAsset";
 
@@ -20,12 +20,19 @@ export interface ListThumb {
   width: number;
   height: number;
   objectPosition: string;
-  /** Left-right mirror of the thumb. The URL stays the original file. */
+  /** Left-right mirror of the thumb. Omitted when the DAT URL already includes mirror. */
   mirror?: boolean;
   caption?: string;
   /** Crop pixel size used to fit the thumb inside its max box. */
   aspectW?: number;
   aspectH?: number;
+  /**
+   * Fit / letterbox preview. `dat` loads the finished extend URL (object-fit fill).
+   * `css` uses the original with contain + `letterbox` background, matching the editor fallback.
+   */
+  fit?: "dat" | "css";
+  /** CSS background for `fit: "css"` (and transparent DAT over the thumb). */
+  letterbox?: string;
 }
 
 export interface AssetListThumbs {
@@ -46,7 +53,35 @@ function naturalAspect(width?: number, height?: number): { w: number; h: number 
   return { w: w / g, h: h / g };
 }
 
-/** List-row thumbnail: DAT URL when available, otherwise the original. */
+/** CSS letterbox color for Fit when the thumb cannot load a DAT extend URL. */
+export function fitLetterboxCss(transform: TransformSettings): string | undefined {
+  if ((transform.operation || "fill") !== "fit") return undefined;
+  const mode = transform.extendBackground ?? "auto";
+  if (mode === "transparent") return "transparent";
+  if (mode === "black") return "#000000";
+  if (mode === "white") return "#ffffff";
+  if (mode === "custom") {
+    const raw = (transform.extendBackgroundColor ?? "").trim();
+    if (!raw) return "#808080";
+    return raw.startsWith("#") ? raw.slice(0, 9) : `#${raw.slice(0, 8)}`;
+  }
+  return "#dfe3ea";
+}
+
+/** DAT request size for a list thumb: crop aspect, scaled to fit the slot. */
+function thumbDatBox(transform: TransformSettings, slot: { width: number; height: number }) {
+  const box = cssCropBox(transform);
+  const scale = Math.min(slot.width / box.width, slot.height / box.height);
+  return {
+    width: Math.max(1, Math.round(box.width * scale)),
+    height: Math.max(1, Math.round(box.height * scale)),
+  };
+}
+
+/**
+ * List-row thumbnail. Fill uses the original with CSS cover + focal position.
+ * Fit uses a DAT extend URL (letterbox included) when DAT is on; otherwise CSS contain.
+ */
 export function listThumbForAsset(input: {
   asset: ParsedBynderAsset;
   crop?: AssetCropSettings;
@@ -98,10 +133,49 @@ export function listThumbForAsset(input: {
   });
 
   const poster = input.asset.sourceUrl ? embedPosterUrl(input.asset.sourceUrl) : undefined;
+  const sourceUrl = poster ?? (embed ? "" : input.asset.sourceUrl);
+  const isFit =
+    !document && !video && !manual && !embed && (transform?.operation || "fill") === "fit";
+
+  if (isFit && transform) {
+    const letterbox = fitLetterboxCss(transform);
+    if (datOn && input.asset.transformBaseUrl) {
+      const box = thumbDatBox(transform, size);
+      const url = composeDatUrl(input.asset.transformBaseUrl, {
+        transform: { ...transform, width: box.width, height: box.height },
+        mirror,
+      });
+      if (url) {
+        return {
+          ...size,
+          url,
+          objectPosition: "50% 50%",
+          caption,
+          aspectW: aspect?.w,
+          aspectH: aspect?.h,
+          fit: "dat",
+          // Kept for transparent DAT and for falling back to the original on load error.
+          ...(letterbox ? { letterbox } : {}),
+        };
+      }
+    }
+    return {
+      ...size,
+      url: sourceUrl,
+      objectPosition: "50% 50%",
+      ...(mirror ? { mirror: true } : {}),
+      caption,
+      aspectW: aspect?.w,
+      aspectH: aspect?.h,
+      fit: "css",
+      ...(letterbox ? { letterbox } : {}),
+    };
+  }
+
   return {
     ...size,
     // Never use a YouTube/Vimeo watch URL as <img src> — it is not an image.
-    url: poster ?? (embed ? "" : input.asset.sourceUrl),
+    url: sourceUrl,
     objectPosition: document ? "0% 0%" : objectPosition(focal),
     ...(document || !mirror ? {} : { mirror: true }),
     caption,

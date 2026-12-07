@@ -1,5 +1,7 @@
-export type DatOperation = "fill";
+export type DatOperation = "fill" | "fit";
 export type DatFormat = "webp" | "avif" | "jpg" | "png";
+/** Letterbox fill for Fit (`transform:extend`). Always emitted as DAT `background:` (Bynder defaults to white without it). */
+export type ExtendBackgroundMode = "auto" | "transparent" | "black" | "white" | "custom";
 
 export interface FocalPoint {
   x: number;
@@ -7,7 +9,7 @@ export interface FocalPoint {
 }
 
 /**
- * Editor-side transform for one viewport. Fill is the only operation.
+ * Editor-side transform for one viewport. Fill is the default; Fit (letterbox) is opt-in via field `allowFit`.
  * `width`, `height`, `aspect`, `format`, and `quality` come from the render profile and are not saved per asset.
  */
 export interface TransformSettings {
@@ -15,6 +17,10 @@ export interface TransformSettings {
   width?: number | null;
   height?: number | null;
   aspect?: string | null;
+  /** Fit/extend letterbox color mode. */
+  extendBackground?: ExtendBackgroundMode | null;
+  /** Hex for `extendBackground: "custom"` (with or without `#`). */
+  extendBackgroundColor?: string | null;
   format?: DatFormat | null;
   quality?: number | null;
 }
@@ -251,6 +257,11 @@ export interface CropFieldConfig {
   active: ProfileSettings;
   /** Authors may drag a custom aspect ratio. Default false. Field Config Parameter only. */
   allowCustomAspect: boolean;
+  /**
+   * Authors may choose Fit (letterbox / Bynder extend) instead of Fill.
+   * Default false — Fill only. Field or App Config Parameter `allowFit`.
+   */
+  allowFit: boolean;
   /** Problems in this field's `fieldProfiles`. Valid profiles are still offered. */
   fieldProfileErrors: string[];
   /** Dual desktop/mobile crops. Default true. Set false for a single crop per asset. */
