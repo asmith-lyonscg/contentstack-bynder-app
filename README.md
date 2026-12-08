@@ -316,7 +316,7 @@ Documents save identity, a view `url`, a `downloadUrl` (`url` with `download=tru
 }
 ```
 
-`defaults.operation` is `"fill"` or `"fit"` (Fit requires `allowFit`). `extendBackground` is `"auto"`, `"transparent"`, `"black"`, `"white"`, or `"custom"`; with `"custom"`, set `extendBackgroundColor` (e.g. `"#1a2b3c"`). These seed newly selected images only — they do not rewrite existing saved crops.
+`defaults.operation` is `"fill"` or `"fit"`. Setting it to `"fit"` also turns on Fit (same as `allowFit: true`) so the default is not coerced to Fill. `extendBackground` is `"auto"`, `"transparent"`, `"black"`, `"white"`, or `"custom"`; with `"custom"`, set `extendBackgroundColor` (e.g. `"#1a2b3c"`). These seed newly selected images only — they do not rewrite existing saved crops. Set `allowFit: false` explicitly if you need to block Fit even when a Fit default is present.
 
 `"profile": "hero"` locks the field. Omit `profile` and the **Render profile** dropdown stays, including after a profile is selected. `profiles` limits that dropdown. With no list, the dropdown offers every App Configuration profile and every `fieldProfiles` name. Unknown names are ignored. `defaultProfile` is the starting profile and makes a profile required. With neither `profile` nor `defaultProfile`, new entries keep the original aspect ratio, and the dropdown also offers **Original aspect ratio**.
 

@@ -453,10 +453,29 @@ describe("resolveCropConfig", () => {
       mirror: true,
       transform: { operation: "fit", extendBackground: "black" },
     });
-    // Without allowFit, Fit defaults coerce to Fill.
+    // `defaults.operation: "fit"` enables allowFit so Fit is not silently coerced to Fill.
+    const implied = resolveCropConfig(
+      { defaults: { operation: "fit", extendBackground: "white" } },
+      APP_PROFILES
+    );
+    expect(implied.allowFit).toBe(true);
+    expect(implied.defaults).toEqual({
+      operation: "fit",
+      extendBackground: "white",
+      mirror: false,
+      focalPoint: { x: 0.5, y: 0.5 },
+    });
+    expect(seedAssetCrop(implied).transform).toMatchObject({
+      operation: "fit",
+      extendBackground: "white",
+    });
+    // JSON-string / custom_settings defaults still resolve.
     expect(
-      resolveCropConfig({ defaults: { operation: "fit", extendBackground: "white" } }, APP_PROFILES).defaults
-    ).toEqual({ operation: "fill", mirror: false, focalPoint: { x: 0.5, y: 0.5 } });
+      resolveCropConfig(
+        { custom_settings: { defaults: JSON.stringify({ operation: "fit", extendBackground: "black" }) } },
+        APP_PROFILES
+      ).defaults
+    ).toMatchObject({ operation: "fit", extendBackground: "black" });
     // Field defaults keys win over App Config.
     expect(
       resolveCropConfig(
@@ -464,6 +483,13 @@ describe("resolveCropConfig", () => {
         { allowFit: true, defaults: { operation: "fill", extendBackground: "black", mirror: true } }
       ).defaults
     ).toMatchObject({ operation: "fit", extendBackground: "black", mirror: true });
+    // Explicit allowFit: false still blocks Fit defaults.
+    expect(
+      resolveCropConfig(
+        { allowFit: false, defaults: { operation: "fit", extendBackground: "black" } },
+        APP_PROFILES
+      ).defaults
+    ).toEqual({ operation: "fill", mirror: false, focalPoint: { x: 0.5, y: 0.5 } });
   });
 
   it("shares a crop only when desktop and mobile aspects match, or there is no profile", () => {

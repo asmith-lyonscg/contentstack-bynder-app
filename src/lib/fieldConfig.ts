@@ -190,6 +190,25 @@ function asDefaultFocal(value: unknown): FocalPoint | undefined {
   });
 }
 
+/** Nested `defaults` from field or App Config (object, JSON string, or under `custom_settings`). */
+function readDefaultsBag(config: unknown): Record<string, unknown> | null {
+  const record = asRecord(config);
+  if (!record) return null;
+  return (
+    parseJsonObject(record.defaults) ??
+    parseJsonObject(asRecord(record.custom_settings)?.defaults) ??
+    null
+  );
+}
+
+function rawDefaultsOperation(fieldConfig: unknown, appConfig: unknown): string | undefined {
+  const field = readDefaultsBag(fieldConfig);
+  const app = readDefaultsBag(appConfig);
+  if (typeof field?.operation === "string") return field.operation;
+  if (typeof app?.operation === "string") return app.operation;
+  return undefined;
+}
+
 /**
  * New-image editor defaults from nested `defaults` on field or App Config.
  * Field `defaults` keys win over App Config. Fit / letterbox only when `allowFit`.
@@ -199,8 +218,8 @@ export function resolveImageEditorDefaults(
   appConfig: unknown,
   allowFit: boolean
 ): ImageEditorDefaults {
-  const field = asRecord(asRecord(fieldConfig)?.defaults);
-  const app = asRecord(asRecord(appConfig)?.defaults);
+  const field = readDefaultsBag(fieldConfig);
+  const app = readDefaultsBag(appConfig);
   const pick = <T,>(read: (bag: Record<string, unknown> | null) => T | undefined): T | undefined =>
     read(field) ?? read(app);
 
@@ -233,7 +252,11 @@ export function resolveCropConfig(fieldConfig: unknown, appConfig: unknown): Cro
     appConfig
   );
   const maxDimension = resolveMaxDimension(appConfig);
-  const allowFit = pickBool(fieldConfig, "allowFit") ?? pickBool(appConfig, "allowFit") ?? false;
+  // `defaults.operation: "fit"` turns Fit on so a Fit default is not silently coerced to Fill.
+  const allowFit =
+    pickBool(fieldConfig, "allowFit") ??
+    pickBool(appConfig, "allowFit") ??
+    rawDefaultsOperation(fieldConfig, appConfig) === "fit";
   return {
     profiles,
     allowedProfiles: allowed,
