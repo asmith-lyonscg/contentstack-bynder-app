@@ -64,14 +64,14 @@ describe("listThumbForAsset", () => {
           width: 1200,
           height: 675,
           aspect: "16:9",
-          extendBackground: "black",
+          extendBackground: "neutral",
         },
       },
     });
     expect(thumb.fit).toBe("dat");
     expect(thumb.objectPosition).toBe("50% 50%");
     expect(thumb.url).toContain("transform:extend");
-    expect(thumb.url).toContain("background:000000");
+    expect(thumb.url).toContain("background:f2f1ef");
     expect(thumb.url).toContain("width:300");
     expect(thumb.url).toContain("height:169");
     expect(thumb.mirror).toBeUndefined();

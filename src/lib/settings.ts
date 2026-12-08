@@ -60,7 +60,14 @@ function asFocalPoint(value: unknown): FocalPoint {
 }
 
 function asExtendBackground(value: unknown): ExtendBackgroundMode | null {
-  if (value === "auto" || value === "transparent" || value === "black" || value === "white" || value === "custom") {
+  if (
+    value === "auto" ||
+    value === "transparent" ||
+    value === "neutral" ||
+    value === "white" ||
+    value === "custom" ||
+    value === "black"
+  ) {
     return value;
   }
   return null;

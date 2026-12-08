@@ -84,7 +84,7 @@ describe("buildSettingsPayload", () => {
         transform: {
           ...DEFAULT_TRANSFORM,
           operation: "fit",
-          extendBackground: "black",
+          extendBackground: "neutral",
         },
       },
     ];
@@ -93,7 +93,7 @@ describe("buildSettingsPayload", () => {
     };
     expect(saved.assets[0]).toMatchObject({
       operation: "fit",
-      extendBackground: "black",
+      extendBackground: "neutral",
     });
     expect(saved.assets[0]).not.toHaveProperty("focalPoint");
     expect(parseSavedSettings(saved).assets?.[0].transform?.operation).toBe("fit");

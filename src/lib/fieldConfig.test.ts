@@ -435,7 +435,7 @@ describe("resolveCropConfig", () => {
         allowFit: true,
         defaults: {
           operation: "fit",
-          extendBackground: "black",
+          extendBackground: "neutral",
           mirror: true,
           focalPoint: { x: 0.2, y: 0.8 },
         },
@@ -444,14 +444,14 @@ describe("resolveCropConfig", () => {
     );
     expect(fit.defaults).toEqual({
       operation: "fit",
-      extendBackground: "black",
+      extendBackground: "neutral",
       mirror: true,
       focalPoint: { x: 0.2, y: 0.8 },
     });
     expect(seedAssetCrop(fit)).toMatchObject({
       focalPoint: { x: 0.2, y: 0.8 },
       mirror: true,
-      transform: { operation: "fit", extendBackground: "black" },
+      transform: { operation: "fit", extendBackground: "neutral" },
     });
     // `defaults.operation: "fit"` enables allowFit so Fit is not silently coerced to Fill.
     const implied = resolveCropConfig(
@@ -472,21 +472,21 @@ describe("resolveCropConfig", () => {
     // JSON-string / custom_settings defaults still resolve.
     expect(
       resolveCropConfig(
-        { custom_settings: { defaults: JSON.stringify({ operation: "fit", extendBackground: "black" }) } },
+        { custom_settings: { defaults: JSON.stringify({ operation: "fit", extendBackground: "neutral" }) } },
         APP_PROFILES
       ).defaults
-    ).toMatchObject({ operation: "fit", extendBackground: "black" });
+    ).toMatchObject({ operation: "fit", extendBackground: "neutral" });
     // Field defaults keys win over App Config.
     expect(
       resolveCropConfig(
         { allowFit: true, defaults: { operation: "fit" } },
-        { allowFit: true, defaults: { operation: "fill", extendBackground: "black", mirror: true } }
+        { allowFit: true, defaults: { operation: "fill", extendBackground: "neutral", mirror: true } }
       ).defaults
-    ).toMatchObject({ operation: "fit", extendBackground: "black", mirror: true });
+    ).toMatchObject({ operation: "fit", extendBackground: "neutral", mirror: true });
     // Explicit allowFit: false still blocks Fit defaults.
     expect(
       resolveCropConfig(
-        { allowFit: false, defaults: { operation: "fit", extendBackground: "black" } },
+        { allowFit: false, defaults: { operation: "fit", extendBackground: "neutral" } },
         APP_PROFILES
       ).defaults
     ).toEqual({ operation: "fill", mirror: false, focalPoint: { x: 0.5, y: 0.5 } });

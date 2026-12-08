@@ -163,7 +163,14 @@ export function resolveCompactViewConfig(fieldConfig: unknown, appConfig: unknow
 }
 
 function asExtendBackgroundMode(value: unknown): ExtendBackgroundMode | undefined {
-  if (value === "auto" || value === "transparent" || value === "black" || value === "white" || value === "custom") {
+  if (
+    value === "auto" ||
+    value === "transparent" ||
+    value === "neutral" ||
+    value === "white" ||
+    value === "custom" ||
+    value === "black"
+  ) {
     return value;
   }
   return undefined;

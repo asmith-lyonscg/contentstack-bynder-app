@@ -1,7 +1,10 @@
 export type DatOperation = "fill" | "fit";
 export type DatFormat = "webp" | "avif" | "jpg" | "png";
 /** Letterbox fill for Fit (`transform:extend`). Always emitted as DAT `background:` (Bynder defaults to white without it). */
-export type ExtendBackgroundMode = "auto" | "transparent" | "black" | "white" | "custom";
+export type ExtendBackgroundMode = "auto" | "transparent" | "neutral" | "white" | "custom" | "black";
+
+/** Preset letterbox Neutral. */
+export const NEUTRAL_EXTEND_BACKGROUND = "#F2F1EF";
 
 export interface FocalPoint {
   x: number;

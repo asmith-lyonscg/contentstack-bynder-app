@@ -85,9 +85,10 @@ function resolveSlice(value: unknown, options?: BynderImageOptions): ResolvedSli
   const extendBackground =
     operation === "fit" &&
     (crop.extendBackground === "transparent" ||
-      crop.extendBackground === "black" ||
+      crop.extendBackground === "neutral" ||
       crop.extendBackground === "white" ||
-      crop.extendBackground === "custom")
+      crop.extendBackground === "custom" ||
+      crop.extendBackground === "black")
       ? crop.extendBackground
       : undefined;
   return {

@@ -1,5 +1,6 @@
 import {
   DEFAULT_FOCAL_POINT,
+  NEUTRAL_EXTEND_BACKGROUND,
   type AssetCropSettings,
   type FocalPoint,
   type ParsedBynderAsset,
@@ -58,8 +59,10 @@ export function fitLetterboxCss(transform: TransformSettings): string | undefine
   if ((transform.operation || "fill") !== "fit") return undefined;
   const mode = transform.extendBackground ?? "auto";
   if (mode === "transparent") return "transparent";
-  if (mode === "black") return "#000000";
+  if (mode === "neutral") return NEUTRAL_EXTEND_BACKGROUND;
   if (mode === "white") return "#ffffff";
+  // Legacy saved Fit crops; no longer offered in the letterbox picker.
+  if (mode === "black") return "#000000";
   if (mode === "custom") {
     const raw = (transform.extendBackgroundColor ?? "").trim();
     if (!raw) return "#808080";

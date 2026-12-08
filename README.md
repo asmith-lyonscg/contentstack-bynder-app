@@ -294,7 +294,7 @@ Documents save identity, a view `url`, a `downloadUrl` (`url` with `download=tru
 }
 ```
 
-`allowFit` is off by default. When true, Transform type offers Fill or Fit; Fit adds Letterbox fill (auto / transparent / black / white / custom).
+`allowFit` is off by default. When true, Transform type offers Fill or Fit; Fit adds Letterbox fill (auto / transparent / Neutral `#F2F1EF` / white / custom).
 
 **Image editor defaults** (new picks only) live under nested `defaults`, the same idea as nested `video` for playback. Field `defaults` keys win over App Config. Example:
 
@@ -303,7 +303,7 @@ Documents save identity, a view `url`, a `downloadUrl` (`url` with `download=tru
   "allowFit": true,
   "defaults": {
     "operation": "fit",
-    "extendBackground": "black",
+    "extendBackground": "neutral",
     "mirror": false,
     "focalPoint": { "x": 0.5, "y": 0.5 }
   },
@@ -316,7 +316,7 @@ Documents save identity, a view `url`, a `downloadUrl` (`url` with `download=tru
 }
 ```
 
-`defaults.operation` is `"fill"` or `"fit"`. Setting it to `"fit"` also turns on Fit (same as `allowFit: true`) so the default is not coerced to Fill. `extendBackground` is `"auto"`, `"transparent"`, `"black"`, `"white"`, or `"custom"`; with `"custom"`, set `extendBackgroundColor` (e.g. `"#1a2b3c"`). These seed newly selected images only — they do not rewrite existing saved crops. Set `allowFit: false` explicitly if you need to block Fit even when a Fit default is present.
+`defaults.operation` is `"fill"` or `"fit"`. Setting it to `"fit"` also turns on Fit (same as `allowFit: true`) so the default is not coerced to Fill. `extendBackground` is `"auto"`, `"transparent"`, `"neutral"` (`#F2F1EF`), `"white"`, or `"custom"`; with `"custom"`, set `extendBackgroundColor` (e.g. `"#1a2b3c"`). These seed newly selected images only — they do not rewrite existing saved crops. Set `allowFit: false` explicitly if you need to block Fit even when a Fit default is present.
 
 `"profile": "hero"` locks the field. Omit `profile` and the **Render profile** dropdown stays, including after a profile is selected. `profiles` limits that dropdown. With no list, the dropdown offers every App Configuration profile and every `fieldProfiles` name. Unknown names are ignored. `defaultProfile` is the starting profile and makes a profile required. With neither `profile` nor `defaultProfile`, new entries keep the original aspect ratio, and the dropdown also offers **Original aspect ratio**.
 
@@ -348,7 +348,7 @@ Field **Config Parameter** unless the row says App Config. A field key replaces 
 | `maxNumberOfAssets` | `number` | `1` | `advanced.max_limit` | Cap on selected assets. `1` is Single Select. Values above 1 use Multi Select. Example: `3` |
 | `compactLanguage` | `string` | `en_US` | | Compact View locale. Example: `"en_US"` |
 | `video` | `object` | autoplay, mute, and controls on; loop off | `videoAutoplay`, `videoMuted`, `videoControls`, `videoLoop` | Defaults for Autoplay, Mute, Controls, and Loop. Those flags save on the asset as `video`. Example: `{ "controls": true, "loop": false }` |
-| `allowFit` | `boolean` | `false` | | When true, authors may choose **Fit** (whole image letterboxed via Bynder `transform:extend`) instead of **Fill**, plus a letterbox color (auto / transparent / black / white / custom). Off by default. |
+| `allowFit` | `boolean` | `false` | | When true, authors may choose **Fit** (whole image letterboxed via Bynder `transform:extend`) instead of **Fill**, plus a letterbox color (auto / transparent / Neutral `#F2F1EF` / white / custom). Off by default. |
 | `defaults` | `object` | Fill, center focal, mirror off | | New-image editor defaults: `operation`, `extendBackground`, `extendBackgroundColor`, `mirror`, `focalPoint`. Field keys win over App Config. Does not rewrite existing assets. See example above. |
 | `additionalFields` | `additionalField[]` | none | | Extra author inputs. Each item is `{ "property", "type", "label" }` with `type` `"string"`, `"number"`, or `"boolean"`. Values save under `additional`. An invalid list replaces the custom field with a red error. |
 | `compactViewConfig` | `object` | images and videos | `custom_settings.compact_view_options` | [Universal Compact View](https://developers.bynder.com/universal-compact-view) props we pass through. Portal URL, callbacks, and `mode` are not taken from here. |

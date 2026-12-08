@@ -91,6 +91,16 @@ describe("composeDatUrl", () => {
           operation: "fit",
           width: 110,
           height: 100,
+          extendBackground: "neutral",
+        },
+      })
+    ).toContain("background:f2f1ef");
+    expect(
+      composeDatUrl(base, {
+        transform: {
+          operation: "fit",
+          width: 110,
+          height: 100,
           extendBackground: "custom",
           extendBackgroundColor: "#1a2b3c",
         },

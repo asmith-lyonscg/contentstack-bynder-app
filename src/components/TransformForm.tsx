@@ -29,7 +29,7 @@ const OPERATIONS: { value: DatOperation; label: string }[] = [
 const EXTEND_BACKGROUNDS: { value: ExtendBackgroundMode; label: string }[] = [
   { value: "auto", label: "Auto (dominant color)" },
   { value: "transparent", label: "Transparent" },
-  { value: "black", label: "Black" },
+  { value: "neutral", label: "Neutral" },
   { value: "white", label: "White" },
   { value: "custom", label: "Custom color…" },
 ];
@@ -132,7 +132,8 @@ export function TransformForm({
               Letterbox fill
               <InfoTooltip>
                 Fit uses Bynder <code>transform:extend</code>. Auto lets Bynder pick the dominant color.
-                Transparent uses <code>00000000</code>. Custom accepts a hex color.
+                Neutral is <code>#F2F1EF</code>. Transparent uses <code>00000000</code>. Custom accepts a hex
+                color.
               </InfoTooltip>
             </span>
             <select
@@ -145,7 +146,10 @@ export function TransformForm({
                 });
               }}
             >
-              {EXTEND_BACKGROUNDS.map((option) => (
+              {(value.extendBackground === "black"
+                ? [...EXTEND_BACKGROUNDS, { value: "black" as const, label: "Black" }]
+                : EXTEND_BACKGROUNDS
+              ).map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>

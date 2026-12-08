@@ -1,9 +1,10 @@
-import type {
-  DatOperation,
-  ExtendBackgroundMode,
-  FocalPoint,
-  ProfileSettings,
-  TransformSettings,
+import {
+  NEUTRAL_EXTEND_BACKGROUND,
+  type DatOperation,
+  type ExtendBackgroundMode,
+  type FocalPoint,
+  type ProfileSettings,
+  type TransformSettings,
 } from "../types";
 
 const DEFAULT_FOCAL: FocalPoint = { x: 0.5, y: 0.5 };
@@ -133,8 +134,10 @@ export function resolveExtendBackground(transform: {
 }): string {
   const mode = transform.extendBackground ?? "auto";
   if (mode === "transparent") return "00000000";
-  if (mode === "black") return "000000";
+  if (mode === "neutral") return NEUTRAL_EXTEND_BACKGROUND.replace(/^#/, "").toLowerCase();
   if (mode === "white") return "ffffff";
+  // Legacy saved Fit crops; no longer offered in the letterbox picker.
+  if (mode === "black") return "000000";
   if (mode === "custom") {
     const hex = String(transform.extendBackgroundColor ?? "")
       .trim()
