@@ -844,9 +844,13 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
             ? applyCropConfig(savedCrop?.transform ?? source.transform, cropConfig, viewport)
             : source.transform,
           focalPoint: focusedAsset
-            ? savedCrop?.focalPoint ?? (isNewAsset ? { x: 0.5, y: 0.5 } : source.focalPoint)
+            ? savedCrop?.focalPoint ?? (isNewAsset ? { ...cropConfig.defaults.focalPoint } : source.focalPoint)
             : source.focalPoint,
-          mirror: focusedAsset ? (isNewAsset ? undefined : savedMirror(savedCrop)) : source.mirror,
+          mirror: focusedAsset
+            ? isNewAsset
+              ? savedMirror(savedCrop) ?? (cropConfig.defaults.mirror ? true : undefined)
+              : savedMirror(savedCrop)
+            : source.mirror,
         },
         {
           assets: nextAssets,

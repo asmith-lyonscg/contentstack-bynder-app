@@ -424,6 +424,48 @@ describe("resolveCropConfig", () => {
     expect(resolveCropConfig({}, { allowFit: true }).allowFit).toBe(true);
   });
 
+  it("reads nested image editor defaults for new assets only", () => {
+    expect(resolveCropConfig({}, APP_PROFILES).defaults).toEqual({
+      operation: "fill",
+      mirror: false,
+      focalPoint: { x: 0.5, y: 0.5 },
+    });
+    const fit = resolveCropConfig(
+      {
+        allowFit: true,
+        defaults: {
+          operation: "fit",
+          extendBackground: "black",
+          mirror: true,
+          focalPoint: { x: 0.2, y: 0.8 },
+        },
+      },
+      APP_PROFILES
+    );
+    expect(fit.defaults).toEqual({
+      operation: "fit",
+      extendBackground: "black",
+      mirror: true,
+      focalPoint: { x: 0.2, y: 0.8 },
+    });
+    expect(seedAssetCrop(fit)).toMatchObject({
+      focalPoint: { x: 0.2, y: 0.8 },
+      mirror: true,
+      transform: { operation: "fit", extendBackground: "black" },
+    });
+    // Without allowFit, Fit defaults coerce to Fill.
+    expect(
+      resolveCropConfig({ defaults: { operation: "fit", extendBackground: "white" } }, APP_PROFILES).defaults
+    ).toEqual({ operation: "fill", mirror: false, focalPoint: { x: 0.5, y: 0.5 } });
+    // Field defaults keys win over App Config.
+    expect(
+      resolveCropConfig(
+        { allowFit: true, defaults: { operation: "fit" } },
+        { allowFit: true, defaults: { operation: "fill", extendBackground: "black", mirror: true } }
+      ).defaults
+    ).toMatchObject({ operation: "fit", extendBackground: "black", mirror: true });
+  });
+
   it("shares a crop only when desktop and mobile aspects match, or there is no profile", () => {
     expect(profileCropsCanMatch(originalProfileSettings())).toBe(true);
     const { profiles } = parseRenderProfiles(APP_PROFILES.profiles);
@@ -497,6 +539,7 @@ describe("applyCropConfig", () => {
     expect(seeded.focalPoint).toEqual({ x: 0.5, y: 0.5 });
     expect(seeded.transform).toMatchObject({ operation: "fill", width: null, aspect: "16:9" });
     expect(seeded.mobile).toBeUndefined();
+    expect(seeded.mirror).toBeUndefined();
   });
 });
 

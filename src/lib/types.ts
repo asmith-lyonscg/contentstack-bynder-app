@@ -238,6 +238,20 @@ export interface ParsedBynderAsset {
   alt?: string;
 }
 
+/**
+ * Defaults applied when seeding a newly picked image (Compact View / promoted CDN URL).
+ * From field or App Config Parameter `defaults`. Does not rewrite existing saved assets.
+ */
+export interface ImageEditorDefaults {
+  operation: DatOperation;
+  /** Letterbox color when `operation` is Fit. Omitted / auto is Bynder dominant color. */
+  extendBackground?: ExtendBackgroundMode | null;
+  /** Hex for `extendBackground: "custom"`. */
+  extendBackgroundColor?: string | null;
+  mirror: boolean;
+  focalPoint: FocalPoint;
+}
+
 export interface CropFieldConfig {
   /** Profiles this field can use: App Config, plus any `fieldProfiles` on the field. */
   profiles: Record<string, RenderProfile>;
@@ -262,6 +276,8 @@ export interface CropFieldConfig {
    * Default false — Fill only. Field or App Config Parameter `allowFit`.
    */
   allowFit: boolean;
+  /** New-image editor defaults from `defaults` (operation, letterbox, mirror, focal). */
+  defaults: ImageEditorDefaults;
   /** Problems in this field's `fieldProfiles`. Valid profiles are still offered. */
   fieldProfileErrors: string[];
   /** Dual desktop/mobile crops. Default true. Set false for a single crop per asset. */
@@ -282,6 +298,12 @@ export interface AppInstallationConfig {
    * A request above this comes back as the original file.
    */
   maxDimension?: number;
+  /** Authors may choose Fit. Default false. */
+  allowFit?: boolean;
+  /** New-image editor defaults (operation, letterbox, mirror, focal). Field `defaults` keys win. */
+  defaults?: Partial<ImageEditorDefaults>;
+  /** New-video playback defaults. Field `video` keys win. */
+  video?: Partial<VideoPlayback>;
   /** Named render profiles. Without one, assets keep their original aspect ratio. */
   profiles?: Record<string, RenderProfile>;
 }

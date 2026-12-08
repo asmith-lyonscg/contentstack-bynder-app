@@ -4,6 +4,10 @@ import type {
   AssetCropSettings,
   CompactViewConfig,
   CropFieldConfig,
+  DatOperation,
+  ExtendBackgroundMode,
+  FocalPoint,
+  ImageEditorDefaults,
   OriginalAssetSize,
   ParsedBynderAsset,
   ProfileSettings,
@@ -14,9 +18,11 @@ import type {
 } from "./types";
 import { DEFAULT_FOCAL_POINT, DEFAULT_MAX_DIMENSION, DEFAULT_TRANSFORM } from "./types";
 import { isDocumentAsset, parseBynderAsset } from "./bynder/parseAsset";
+import { clamp01, normalizeFocalPoint } from "./bynder/composeDatUrl";
 import {
   applyProfileTransform,
   originalProfileSettings,
+  profileOperation,
   profileSettingsFrom,
   resolveMaxDimension,
   resolveProfiles,
@@ -156,6 +162,69 @@ export function resolveCompactViewConfig(fieldConfig: unknown, appConfig: unknow
   };
 }
 
+function asExtendBackgroundMode(value: unknown): ExtendBackgroundMode | undefined {
+  if (value === "auto" || value === "transparent" || value === "black" || value === "white" || value === "custom") {
+    return value;
+  }
+  return undefined;
+}
+
+function asDefaultHex(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const raw = value.trim();
+  if (!raw) return undefined;
+  const hex = raw.startsWith("#") ? raw.slice(0, 7) : `#${raw.slice(0, 6)}`;
+  return /^#[0-9a-fA-F]{6}$/.test(hex) ? hex.toLowerCase() : undefined;
+}
+
+function asDefaultFocal(value: unknown): FocalPoint | undefined {
+  const record = asRecord(value);
+  if (!record) return undefined;
+  if (!("x" in record) && !("y" in record)) return undefined;
+  const x = typeof record.x === "number" ? record.x : Number(record.x);
+  const y = typeof record.y === "number" ? record.y : Number(record.y);
+  if (!Number.isFinite(x) && !Number.isFinite(y)) return undefined;
+  return normalizeFocalPoint({
+    x: Number.isFinite(x) ? clamp01(x) : 0.5,
+    y: Number.isFinite(y) ? clamp01(y) : 0.5,
+  });
+}
+
+/**
+ * New-image editor defaults from nested `defaults` on field or App Config.
+ * Field `defaults` keys win over App Config. Fit / letterbox only when `allowFit`.
+ */
+export function resolveImageEditorDefaults(
+  fieldConfig: unknown,
+  appConfig: unknown,
+  allowFit: boolean
+): ImageEditorDefaults {
+  const field = asRecord(asRecord(fieldConfig)?.defaults);
+  const app = asRecord(asRecord(appConfig)?.defaults);
+  const pick = <T,>(read: (bag: Record<string, unknown> | null) => T | undefined): T | undefined =>
+    read(field) ?? read(app);
+
+  const rawOperation = pick((bag) => (typeof bag?.operation === "string" ? bag.operation : undefined));
+  const operation: DatOperation = profileOperation(rawOperation, allowFit);
+  const mirror = pick((bag) => pickBool(bag, "mirror")) ?? false;
+  const focalPoint = pick((bag) => asDefaultFocal(bag?.focalPoint)) ?? { ...DEFAULT_FOCAL_POINT };
+
+  if (operation !== "fit") {
+    return { operation, mirror, focalPoint };
+  }
+
+  const extendBackground = pick((bag) => asExtendBackgroundMode(bag?.extendBackground)) ?? "auto";
+  return {
+    operation,
+    extendBackground,
+    ...(extendBackground === "custom"
+      ? { extendBackgroundColor: pick((bag) => asDefaultHex(bag?.extendBackgroundColor)) ?? "#808080" }
+      : {}),
+    mirror,
+    focalPoint,
+  };
+}
+
 export function resolveCropConfig(fieldConfig: unknown, appConfig: unknown): CropFieldConfig {
   const desktopMobileMode =
     pickBool(fieldConfig, "desktopMobileMode") ?? pickBool(appConfig, "desktopMobileMode") ?? true;
@@ -164,6 +233,7 @@ export function resolveCropConfig(fieldConfig: unknown, appConfig: unknown): Cro
     appConfig
   );
   const maxDimension = resolveMaxDimension(appConfig);
+  const allowFit = pickBool(fieldConfig, "allowFit") ?? pickBool(appConfig, "allowFit") ?? false;
   return {
     profiles,
     allowedProfiles: allowed,
@@ -176,7 +246,8 @@ export function resolveCropConfig(fieldConfig: unknown, appConfig: unknown): Cro
       ? profileSettingsFrom(profiles[defaultProfile], maxDimension)
       : originalProfileSettings(maxDimension),
     allowCustomAspect: pickBool(fieldConfig, "allowCustomAspect") ?? false,
-    allowFit: pickBool(fieldConfig, "allowFit") ?? pickBool(appConfig, "allowFit") ?? false,
+    allowFit,
+    defaults: resolveImageEditorDefaults(fieldConfig, appConfig, allowFit),
     fieldProfileErrors,
     desktopMobileMode,
   };
@@ -225,12 +296,27 @@ export function applyCropConfig(
   );
 }
 
-/** New asset: centered focal point, Fill. Mobile follows desktop until edited. */
+/** New asset: focal / Fill|Fit / letterbox / mirror from `defaults`. Mobile follows desktop until edited. */
 export function seedAssetCrop(crop: CropFieldConfig, size?: OriginalAssetSize): AssetCropSettings {
-  return {
-    focalPoint: { ...DEFAULT_FOCAL_POINT },
-    transform: applyCropConfig({ ...DEFAULT_TRANSFORM }, crop, "desktop", size),
+  const defaults = crop.defaults;
+  const base: TransformSettings = {
+    ...DEFAULT_TRANSFORM,
+    operation: defaults.operation,
+    ...(defaults.operation === "fit"
+      ? {
+          extendBackground: defaults.extendBackground ?? "auto",
+          ...(defaults.extendBackground === "custom" && defaults.extendBackgroundColor
+            ? { extendBackgroundColor: defaults.extendBackgroundColor }
+            : {}),
+        }
+      : {}),
   };
+  const seeded: AssetCropSettings = {
+    focalPoint: { ...defaults.focalPoint },
+    transform: applyCropConfig(base, crop, "desktop", size),
+  };
+  if (defaults.mirror) seeded.mirror = true;
+  return seeded;
 }
 
 export function applyCropConfigToAssetCrop<T extends AssetCropSettings & OriginalAssetSize & { id?: string }>(

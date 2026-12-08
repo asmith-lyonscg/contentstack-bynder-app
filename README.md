@@ -296,6 +296,28 @@ Documents save identity, a view `url`, a `downloadUrl` (`url` with `download=tru
 
 `allowFit` is off by default. When true, Transform type offers Fill or Fit; Fit adds Letterbox fill (auto / transparent / black / white / custom).
 
+**Image editor defaults** (new picks only) live under nested `defaults`, the same idea as nested `video` for playback. Field `defaults` keys win over App Config. Example:
+
+```json
+{
+  "allowFit": true,
+  "defaults": {
+    "operation": "fit",
+    "extendBackground": "black",
+    "mirror": false,
+    "focalPoint": { "x": 0.5, "y": 0.5 }
+  },
+  "video": {
+    "autoplay": true,
+    "muted": true,
+    "controls": true,
+    "loop": false
+  }
+}
+```
+
+`defaults.operation` is `"fill"` or `"fit"` (Fit requires `allowFit`). `extendBackground` is `"auto"`, `"transparent"`, `"black"`, `"white"`, or `"custom"`; with `"custom"`, set `extendBackgroundColor` (e.g. `"#1a2b3c"`). These seed newly selected images only — they do not rewrite existing saved crops.
+
 `"profile": "hero"` locks the field. Omit `profile` and the **Render profile** dropdown stays, including after a profile is selected. `profiles` limits that dropdown. With no list, the dropdown offers every App Configuration profile and every `fieldProfiles` name. Unknown names are ignored. `defaultProfile` is the starting profile and makes a profile required. With neither `profile` nor `defaultProfile`, new entries keep the original aspect ratio, and the dropdown also offers **Original aspect ratio**.
 
 `fieldProfiles` uses the same shape as App Configuration `profiles`. A matching name replaces the app profile on this field only. Do not name a profile `custom`.
@@ -327,6 +349,7 @@ Field **Config Parameter** unless the row says App Config. A field key replaces 
 | `compactLanguage` | `string` | `en_US` | | Compact View locale. Example: `"en_US"` |
 | `video` | `object` | autoplay, mute, and controls on; loop off | `videoAutoplay`, `videoMuted`, `videoControls`, `videoLoop` | Defaults for Autoplay, Mute, Controls, and Loop. Those flags save on the asset as `video`. Example: `{ "controls": true, "loop": false }` |
 | `allowFit` | `boolean` | `false` | | When true, authors may choose **Fit** (whole image letterboxed via Bynder `transform:extend`) instead of **Fill**, plus a letterbox color (auto / transparent / black / white / custom). Off by default. |
+| `defaults` | `object` | Fill, center focal, mirror off | | New-image editor defaults: `operation`, `extendBackground`, `extendBackgroundColor`, `mirror`, `focalPoint`. Field keys win over App Config. Does not rewrite existing assets. See example above. |
 | `additionalFields` | `additionalField[]` | none | | Extra author inputs. Each item is `{ "property", "type", "label" }` with `type` `"string"`, `"number"`, or `"boolean"`. Values save under `additional`. An invalid list replaces the custom field with a red error. |
 | `compactViewConfig` | `object` | images and videos | `custom_settings.compact_view_options` | [Universal Compact View](https://developers.bynder.com/universal-compact-view) props we pass through. Portal URL, callbacks, and `mode` are not taken from here. |
 | `custom_settings.dat_settings` | `object` | omitted | | Marketplace DAT presets. `default` becomes Compact View `defaultImageDerivativeName`. |
