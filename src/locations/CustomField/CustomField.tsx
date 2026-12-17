@@ -74,7 +74,9 @@ import { resolvePersistPolicy } from "../../lib/persistKeys";
 import {
   additionalFieldIssues,
   formatSummaryCells,
+  isUniqueRequiredEnum,
   summaryAdditionalFields,
+  takenAdditionalValues,
 } from "../../lib/additionalFields";
 import {
   asSavedAsset,
@@ -128,11 +130,15 @@ function AdditionalFields({
   values,
   onChange,
   className,
+  assets,
+  assetId,
 }: {
   fields: AdditionalFieldDefinition[];
   values?: Record<string, string | number | boolean>;
   onChange: (property: string, value: string | number | boolean | undefined) => void;
   className?: string;
+  assets?: readonly SavedBynderAsset[];
+  assetId?: string;
 }) {
   if (!fields.length) return null;
   return (
@@ -163,6 +169,8 @@ function AdditionalFields({
           const selected =
             typeof current === "string" || typeof current === "number" ? String(current) : "";
           const known = options.some((option) => String(option.value) === selected);
+          const lockTaken = isUniqueRequiredEnum(field);
+          const taken = lockTaken ? takenAdditionalValues(field, assets, assetId) : undefined;
           return (
             <label key={field.property} className="field">
               <span>{label}</span>
@@ -184,11 +192,15 @@ function AdditionalFields({
                 }}
               >
                 <option value="">{field.required ? "Select…" : "—"}</option>
-                {options.map((option) => (
-                  <option key={String(option.value)} value={String(option.value)}>
-                    {option.label}
-                  </option>
-                ))}
+                {options.map((option) => {
+                  const valueKey = String(option.value);
+                  const disabled = Boolean(taken?.has(valueKey) && valueKey !== selected);
+                  return (
+                    <option key={valueKey} value={valueKey} disabled={disabled}>
+                      {option.label}
+                    </option>
+                  );
+                })}
                 {selected && !known ? (
                   <option value={selected}>{selected}</option>
                 ) : null}
@@ -2147,6 +2159,8 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
               fields={requiredAdditionalFields}
               values={authorValues(focusedSaved)}
               onChange={patchAdditional}
+              assets={settings.assets}
+              assetId={focusedSaved?.id}
             />
           ) : null}
           {desktopMobileMode ? (
@@ -2372,7 +2386,13 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
                   />
                 </label>
               ) : null}
-              <AdditionalFields fields={optionalAdditionalFields} values={authorValues(focusedSaved)} onChange={patchAdditional} />
+              <AdditionalFields
+                fields={optionalAdditionalFields}
+                values={authorValues(focusedSaved)}
+                onChange={patchAdditional}
+                assets={settings.assets}
+                assetId={focusedSaved?.id}
+              />
               {focused ? (
                 <div className="editor-asset-actions">
                   <AssetToolbar
@@ -2602,7 +2622,13 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
                   }
                 />
               </div>}
-              <AdditionalFields fields={optionalAdditionalFields} values={authorValues(focusedSaved)} onChange={patchAdditional} />
+              <AdditionalFields
+                fields={optionalAdditionalFields}
+                values={authorValues(focusedSaved)}
+                onChange={patchAdditional}
+                assets={settings.assets}
+                assetId={focusedSaved?.id}
+              />
             </aside>
             <section className="editor-preview">
               {focusedSaved?.differentMobileAsset && activeViewport === "mobile" && !focusedSaved.mobile?.id ? (

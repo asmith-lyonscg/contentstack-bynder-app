@@ -3,6 +3,8 @@ import {
   additionalDisplayValue,
   additionalFieldIssues,
   formatSummaryCells,
+  nextUniqueEnumSeed,
+  takenAdditionalValues,
 } from "./additionalFields";
 import type { AdditionalFieldDefinition, SavedBynderAsset } from "./types";
 
@@ -11,8 +13,9 @@ const tier: AdditionalFieldDefinition = {
   type: "enum",
   label: "Tier",
   options: [
-    { value: 1, label: "One" },
+    { value: 1, label: "One", isDefault: true },
     { value: 2, label: "Two" },
+    { value: 3, label: "Three" },
   ],
   showInSummary: true,
   required: true,
@@ -43,5 +46,21 @@ describe("additionalField helpers", () => {
       [{ id: "a", additional: { tier: 1, caption: "Hero" } }]
     );
     expect(cells).toEqual({ a: { tier: "One" } });
+  });
+
+  it("seeds unique+required enums with isDefault then the next free option", () => {
+    expect(nextUniqueEnumSeed(tier, new Set())).toBe(1);
+    expect(nextUniqueEnumSeed(tier, new Set(["1"]))).toBe(2);
+    expect(nextUniqueEnumSeed(tier, new Set(["1", "2"]))).toBe(3);
+    expect(nextUniqueEnumSeed(tier, new Set(["1", "2", "3"]))).toBeUndefined();
+  });
+
+  it("lists taken additional values excluding the focused asset", () => {
+    const assets: SavedBynderAsset[] = [
+      { id: "a", additional: { tier: 1 } },
+      { id: "b", additional: { tier: 2 } },
+    ];
+    expect([...takenAdditionalValues(tier, assets, "b")]).toEqual(["1"]);
+    expect([...takenAdditionalValues(tier, assets)]).toEqual(["1", "2"]);
   });
 });

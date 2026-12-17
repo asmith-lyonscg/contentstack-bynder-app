@@ -33,6 +33,45 @@ export function enumDefaultValue(field: AdditionalFieldDefinition): string | num
   return field.options.find((option) => option.isDefault)?.value;
 }
 
+/** True when enum options must stay unique and every asset needs a value. */
+export function isUniqueRequiredEnum(field: AdditionalFieldDefinition): boolean {
+  return field.type === "enum" && field.required === true && field.unique === true;
+}
+
+/**
+ * Seed for a unique+required enum: prefer `isDefault` when free, otherwise the next
+ * unused option in config order.
+ */
+export function nextUniqueEnumSeed(
+  field: AdditionalFieldDefinition,
+  used: ReadonlySet<string>
+): string | number | undefined {
+  if (field.type !== "enum" || !field.options?.length) return undefined;
+  const free = (value: string | number) => !used.has(String(value));
+  const preferred = enumDefaultValue(field);
+  if (preferred !== undefined && free(preferred)) return preferred;
+  for (const option of field.options) {
+    if (free(option.value)) return option.value;
+  }
+  return undefined;
+}
+
+/** Values already taken by other assets for one additional property. */
+export function takenAdditionalValues(
+  field: AdditionalFieldDefinition,
+  assets: readonly SavedBynderAsset[] | undefined,
+  exceptAssetId?: string
+): Set<string> {
+  const taken = new Set<string>();
+  for (const asset of assets ?? []) {
+    if (exceptAssetId && asset.id === exceptAssetId) continue;
+    const value = asset.additional?.[field.property];
+    if (!additionalHasValue(field, value)) continue;
+    taken.add(String(value));
+  }
+  return taken;
+}
+
 /** Required / unique problems for the current asset list. */
 export function additionalFieldIssues(
   fields: readonly AdditionalFieldDefinition[],

@@ -254,10 +254,10 @@ Add one JSON custom field. A Group around it is optional.
 
 Author values save on each asset under `additional`.
 
-- **`enum`**: `options` is a non-empty array of all strings, all numbers, or `{ "value", "label", "isDefault?" }` objects (values still all strings or all numbers). Plain string/number options use the value as the label. At most one `isDefault`; that value is seeded on new assets.
-- **`showInSummary`**: when `true`, the list row gets a column for this field (enum cells show the option label).
-- **`required`**: author must set a value on every asset. Required fields render at the top of the crop/settings editor, above Desktop/Mobile. Boolean `false` counts as set; empty string / missing enum does not.
-- **`unique`**: values must differ across assets in the field (blank values are ignored for uniqueness).
+- **`enum`**: `options` is a non-empty array of all strings, all numbers, or `{ "value", "label", "isDefault?" }` objects (values still all strings or all numbers). Plain string/number options use the value as the label. At most one `isDefault`; that value is seeded on new assets (see `required` + `unique` below).
+- **`showInSummary`**: when `true`, the list row gets a column for this field immediately to the right of the thumbnails (enum cells show the option label).
+- **`required`**: author must set a value on every asset. Required fields render at the top of the crop/settings editor, above Desktop/Mobile, at the same control width as the other editor fields. Boolean `false` counts as set; empty string / missing enum does not.
+- **`unique`**: values must differ across assets in the field (blank values are ignored for uniqueness). When an enum is both `required` and `unique`, options already used by other assets are disabled in the select (an empty “Select…” choice stays available), the first new asset seeds `isDefault` when set, and later assets seed the next unused option in config order.
 
 **Minimum and maximum asset count**
 

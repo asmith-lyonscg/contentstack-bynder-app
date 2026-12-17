@@ -40,6 +40,7 @@ import {
   stripMatchingMobile,
   viewportCropsEqual,
 } from "./viewportCrop";
+import { nextUniqueEnumSeed } from "./additionalFields";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -245,10 +246,13 @@ function copyAuthorProperties(
   else delete next.additional;
 }
 
+type AuthorFieldSpec = Pick<AdditionalFieldDefinition, "property" | "type" | "options" | "required" | "unique">;
+
 /** Puts configured additionalFields under `additional`. Booleans default to false; enum `isDefault` seeds when missing. */
 export function applyAuthorFields(
   asset: SavedBynderAsset,
-  fields: readonly Pick<AdditionalFieldDefinition, "property" | "type" | "options">[]
+  fields: readonly AuthorFieldSpec[],
+  usedByProperty?: Map<string, Set<string>>
 ): SavedBynderAsset {
   if (!fields.length) return asset;
   const root = asset as unknown as Record<string, unknown>;
@@ -257,19 +261,53 @@ export function applyAuthorFields(
   for (const field of fields) {
     const direct = root[field.property];
     const value = isAuthorValue(direct) ? direct : nested[field.property];
-    if (typeof value === "string" && value === "") continue;
-    else if (isAuthorValue(value)) additional[field.property] = value;
-    else if (field.type === "boolean") additional[field.property] = false;
-    else if (field.type === "enum") {
-      const fallback = field.options?.find((option) => option.isDefault)?.value;
-      if (fallback !== undefined) additional[field.property] = fallback;
+    if (typeof value === "string" && value === "") {
+      /* fall through to seed */
+    } else if (isAuthorValue(value)) {
+      additional[field.property] = value;
+      continue;
+    } else if (field.type === "boolean") {
+      additional[field.property] = false;
+      continue;
+    }
+
+    if (field.type === "enum") {
+      if (field.required && field.unique) {
+        const used = usedByProperty?.get(field.property) ?? new Set<string>();
+        const seed = nextUniqueEnumSeed(field as AdditionalFieldDefinition, used);
+        if (seed !== undefined) additional[field.property] = seed;
+      } else {
+        const fallback = field.options?.find((option) => option.isDefault)?.value;
+        if (fallback !== undefined) additional[field.property] = fallback;
+      }
     }
   }
   const next: SavedBynderAsset = { ...asset };
   for (const field of fields) delete (next as unknown as Record<string, unknown>)[field.property];
   if (Object.keys(additional).length) next.additional = additional;
   else delete next.additional;
+  if (usedByProperty) {
+    for (const field of fields) {
+      if (!field.unique) continue;
+      const stored = next.additional?.[field.property];
+      if (!isAuthorValue(stored) || (typeof stored === "string" && stored === "")) continue;
+      const used = usedByProperty.get(field.property) ?? new Set<string>();
+      used.add(String(stored));
+      usedByProperty.set(field.property, used);
+    }
+  }
   return next;
+}
+
+/** Apply author fields in list order so unique+required enums seed the next free option. */
+export function applyAuthorFieldsToAssets(
+  assets: SavedBynderAsset[] | undefined,
+  fields: readonly AuthorFieldSpec[]
+): SavedBynderAsset[] | undefined {
+  if (!assets?.length) return assets;
+  if (!fields.length) return assets;
+  const usedByProperty = new Map<string, Set<string>>();
+  return assets.map((asset) => applyAuthorFields(asset, fields, usedByProperty));
 }
 
 export function asSavedAssets(value: unknown, additionalProperties?: readonly string[]): SavedBynderAsset[] | undefined {
@@ -441,7 +479,7 @@ export function buildSettingsPayload(
     assets?: unknown[];
     omitWebImage?: boolean;
     omitName?: boolean;
-    authorFields?: readonly Pick<AdditionalFieldDefinition, "property" | "type" | "options">[];
+    authorFields?: readonly AuthorFieldSpec[];
   }
 ): BynderImageSettings {
   const pick = <K extends "activeAssetId" | "activeViewport">(
@@ -474,7 +512,7 @@ export function buildSettingsPayload(
   );
   const cleaned = cleanAssets(stashed.assets)?.map((asset) => withProfileSizes(asset, profileSettings));
   const assets = extras?.authorFields?.length
-    ? cleaned?.map((asset) => applyAuthorFields(asset, extras.authorFields ?? []))
+    ? applyAuthorFieldsToAssets(cleaned, extras.authorFields ?? [])
     : cleaned;
   const focused = savedAssetById({ assets }, activeAssetId);
   const live = focused

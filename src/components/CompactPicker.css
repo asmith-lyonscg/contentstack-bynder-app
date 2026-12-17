@@ -161,26 +161,26 @@
   grid-template-columns: 24px var(--thumb-desktop-w) minmax(0, 1fr) 88px var(--actions-col);
 }
 
-/* Summary columns: track list comes from --summary-track (set in JS). Do not use
-   repeat(var(--n), …) — an invalid repeat count drops the whole template and stacks the row. */
+/* Summary columns sit right after thumbs. Track list from --summary-track (set in JS).
+   Do not use repeat(var(--n), …) — an invalid repeat count drops the whole template. */
 .compact-board.has-summary .asset-list-head,
 .compact-board.has-summary .compact-assets li {
-  grid-template-columns: var(--thumb-desktop-w) var(--thumb-mobile-w) minmax(0, 1fr) 88px var(--summary-track) var(--actions-col);
+  grid-template-columns: var(--thumb-desktop-w) var(--thumb-mobile-w) var(--summary-track) minmax(0, 1fr) 88px var(--actions-col);
 }
 
 .compact-board.has-summary.is-multi .asset-list-head,
 .compact-board.has-summary.is-multi .compact-assets li {
-  grid-template-columns: 24px var(--thumb-desktop-w) var(--thumb-mobile-w) minmax(0, 1fr) 88px var(--summary-track) var(--actions-col);
+  grid-template-columns: 24px var(--thumb-desktop-w) var(--thumb-mobile-w) var(--summary-track) minmax(0, 1fr) 88px var(--actions-col);
 }
 
 .compact-board.has-summary.is-single-viewport .asset-list-head,
 .compact-board.has-summary.is-single-viewport .compact-assets li {
-  grid-template-columns: var(--thumb-desktop-w) minmax(0, 1fr) 88px var(--summary-track) var(--actions-col);
+  grid-template-columns: var(--thumb-desktop-w) var(--summary-track) minmax(0, 1fr) 88px var(--actions-col);
 }
 
 .compact-board.has-summary.is-single-viewport.is-multi .asset-list-head,
 .compact-board.has-summary.is-single-viewport.is-multi .compact-assets li {
-  grid-template-columns: 24px var(--thumb-desktop-w) minmax(0, 1fr) 88px var(--summary-track) var(--actions-col);
+  grid-template-columns: 24px var(--thumb-desktop-w) var(--summary-track) minmax(0, 1fr) 88px var(--actions-col);
 }
 
 .asset-col-summary,

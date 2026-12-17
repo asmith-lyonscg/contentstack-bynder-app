@@ -818,13 +818,13 @@ export function CompactPicker({
           ) : (
             <span className="asset-col-desktop">Thumbnail</span>
           )}
-          <span className="asset-col-name">Name</span>
-          <span className="asset-col-type">Type</span>
           {summaryColumns.map((column) => (
             <span key={column.property} className="asset-col-summary" title={column.label}>
               {column.label}
             </span>
           ))}
+          <span className="asset-col-name">Name</span>
+          <span className="asset-col-type">Type</span>
           <span className="asset-col-actions">Actions</span>
         </div>
         <ul
@@ -1145,6 +1145,18 @@ export function CompactPicker({
                   ) : showMobileColumn ? (
                     <span className="asset-preview is-mobile is-absent" aria-hidden />
                   ) : null}
+                  {summaryColumns.map((column) => {
+                    const text = summaryCells?.[asset.id]?.[column.property] ?? "";
+                    return (
+                      <span
+                        key={column.property}
+                        className="asset-summary"
+                        title={text ? `${column.label}: ${text}` : column.label}
+                      >
+                        {text || "—"}
+                      </span>
+                    );
+                  })}
                   {pairActions ? (
                     <span className="asset-name is-pair">
                       <span className="pair-line">
@@ -1173,18 +1185,6 @@ export function CompactPicker({
                       typeLabel
                     )}
                   </span>
-                  {summaryColumns.map((column) => {
-                    const text = summaryCells?.[asset.id]?.[column.property] ?? "";
-                    return (
-                      <span
-                        key={column.property}
-                        className="asset-summary"
-                        title={text ? `${column.label}: ${text}` : column.label}
-                      >
-                        {text || "—"}
-                      </span>
-                    );
-                  })}
                   <span className={pairActions ? "asset-row-actions is-pair" : "asset-row-actions"}>
                     {!showMobileColumn ? (
                       <>

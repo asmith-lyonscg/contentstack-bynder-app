@@ -378,6 +378,47 @@ describe("buildSettingsPayload", () => {
     });
     expect(next.assets?.[0]?.additional).toEqual({ theme: "light" });
   });
+
+  it("seeds required+unique enums with isDefault then the next free option", () => {
+    const current = emptySettings();
+    current.assets = [
+      {
+        id: "a",
+        transformBaseUrl: "https://portal.bynder.com/transform/a.jpg",
+        focalPoint: { x: 0.5, y: 0.5 },
+        transform: { ...DEFAULT_TRANSFORM },
+      },
+      {
+        id: "b",
+        transformBaseUrl: "https://portal.bynder.com/transform/b.jpg",
+        focalPoint: { x: 0.5, y: 0.5 },
+        transform: { ...DEFAULT_TRANSFORM },
+      },
+      {
+        id: "c",
+        transformBaseUrl: "https://portal.bynder.com/transform/c.jpg",
+        focalPoint: { x: 0.5, y: 0.5 },
+        transform: { ...DEFAULT_TRANSFORM },
+      },
+    ];
+    const next = buildSettingsPayload(current, {
+      assets: current.assets,
+      authorFields: [
+        {
+          property: "room",
+          type: "enum",
+          required: true,
+          unique: true,
+          options: [
+            { value: "kitchen", label: "Kitchen", isDefault: true },
+            { value: "bath", label: "Bath" },
+            { value: "living", label: "Living" },
+          ],
+        },
+      ],
+    });
+    expect(next.assets?.map((asset) => asset.additional?.room)).toEqual(["kitchen", "bath", "living"]);
+  });
 });
 
 describe("parseSavedSettings", () => {

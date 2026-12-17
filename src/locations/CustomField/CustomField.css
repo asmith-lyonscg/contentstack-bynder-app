@@ -316,11 +316,43 @@
 }
 
 .additional-fields.is-required-block {
+  --editor-control-width: 168px;
+  box-sizing: border-box;
+  width: 420px;
+  max-width: 100%;
   margin: 0 0 12px;
   padding: 12px;
   border: 1px solid #e6eaf2;
   border-radius: 8px;
   background: #fafbfe;
+}
+
+.additional-fields.is-required-block .field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--editor-control-width);
+  align-items: center;
+  column-gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475161;
+}
+
+.additional-fields.is-required-block .field > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.additional-fields.is-required-block .field input,
+.additional-fields.is-required-block .field select {
+  width: 100%;
+  box-sizing: border-box;
+  justify-self: start;
+  border: 1px solid #d4d4e8;
+  border-radius: 4px;
+  padding: 6px 8px;
+  font: 13px Inter, system-ui, sans-serif;
 }
 
 .additional-required {
