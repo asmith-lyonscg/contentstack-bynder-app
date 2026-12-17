@@ -140,9 +140,7 @@
 .asset-list-head,
 .compact-assets li {
   display: grid;
-  grid-template-columns:
-    var(--thumb-desktop-w) var(--thumb-mobile-w) minmax(0, 1fr) 88px
-    repeat(var(--summary-cols, 0), minmax(72px, 0.55fr)) var(--actions-col);
+  grid-template-columns: var(--thumb-desktop-w) var(--thumb-mobile-w) minmax(0, 1fr) 88px var(--actions-col);
   align-items: start;
   gap: 10px;
   padding: 8px 14px;
@@ -150,23 +148,39 @@
 
 .compact-board.is-multi .asset-list-head,
 .compact-board.is-multi .compact-assets li {
-  grid-template-columns:
-    24px var(--thumb-desktop-w) var(--thumb-mobile-w) minmax(0, 1fr) 88px
-    repeat(var(--summary-cols, 0), minmax(72px, 0.55fr)) var(--actions-col);
+  grid-template-columns: 24px var(--thumb-desktop-w) var(--thumb-mobile-w) minmax(0, 1fr) 88px var(--actions-col);
 }
 
 .compact-board.is-single-viewport .asset-list-head,
 .compact-board.is-single-viewport .compact-assets li {
-  grid-template-columns:
-    var(--thumb-desktop-w) minmax(0, 1fr) 88px
-    repeat(var(--summary-cols, 0), minmax(72px, 0.55fr)) var(--actions-col);
+  grid-template-columns: var(--thumb-desktop-w) minmax(0, 1fr) 88px var(--actions-col);
 }
 
 .compact-board.is-single-viewport.is-multi .asset-list-head,
 .compact-board.is-single-viewport.is-multi .compact-assets li {
-  grid-template-columns:
-    24px var(--thumb-desktop-w) minmax(0, 1fr) 88px
-    repeat(var(--summary-cols, 0), minmax(72px, 0.55fr)) var(--actions-col);
+  grid-template-columns: 24px var(--thumb-desktop-w) minmax(0, 1fr) 88px var(--actions-col);
+}
+
+/* Summary columns: track list comes from --summary-track (set in JS). Do not use
+   repeat(var(--n), …) — an invalid repeat count drops the whole template and stacks the row. */
+.compact-board.has-summary .asset-list-head,
+.compact-board.has-summary .compact-assets li {
+  grid-template-columns: var(--thumb-desktop-w) var(--thumb-mobile-w) minmax(0, 1fr) 88px var(--summary-track) var(--actions-col);
+}
+
+.compact-board.has-summary.is-multi .asset-list-head,
+.compact-board.has-summary.is-multi .compact-assets li {
+  grid-template-columns: 24px var(--thumb-desktop-w) var(--thumb-mobile-w) minmax(0, 1fr) 88px var(--summary-track) var(--actions-col);
+}
+
+.compact-board.has-summary.is-single-viewport .asset-list-head,
+.compact-board.has-summary.is-single-viewport .compact-assets li {
+  grid-template-columns: var(--thumb-desktop-w) minmax(0, 1fr) 88px var(--summary-track) var(--actions-col);
+}
+
+.compact-board.has-summary.is-single-viewport.is-multi .asset-list-head,
+.compact-board.has-summary.is-single-viewport.is-multi .compact-assets li {
+  grid-template-columns: 24px var(--thumb-desktop-w) minmax(0, 1fr) 88px var(--summary-track) var(--actions-col);
 }
 
 .asset-col-summary,

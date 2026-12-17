@@ -799,7 +799,9 @@ export function CompactPicker({
     .join(" ");
   const boardStyle =
     summaryColumns.length > 0
-      ? ({ ["--summary-cols" as string]: String(summaryColumns.length) } as CSSProperties)
+      ? ({
+          ["--summary-track" as string]: summaryColumns.map(() => "minmax(72px, 0.55fr)").join(" "),
+        } as CSSProperties)
       : undefined;
 
   return (
