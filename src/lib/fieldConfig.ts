@@ -543,6 +543,38 @@ export interface AdditionalFieldsConfig {
   error?: string;
 }
 
+function parseEnumOptions(
+  raw: unknown[],
+  where: string
+): { options?: (string | number)[]; error?: string } {
+  const options: (string | number)[] = [];
+  let kind: "string" | "number" | undefined;
+  for (let i = 0; i < raw.length; i++) {
+    const item = raw[i];
+    if (typeof item === "string") {
+      const text = item.trim();
+      if (!text) return { error: `${where}.options[${i}] must be a non-empty string.` };
+      if (kind === "number") {
+        return { error: `${where}.options must be all strings or all numbers, not mixed.` };
+      }
+      kind = "string";
+      if (!options.includes(text)) options.push(text);
+      continue;
+    }
+    if (typeof item === "number" && Number.isFinite(item)) {
+      if (kind === "string") {
+        return { error: `${where}.options must be all strings or all numbers, not mixed.` };
+      }
+      kind = "number";
+      if (!options.includes(item)) options.push(item);
+      continue;
+    }
+    return { error: `${where}.options[${i}] must be a string or number.` };
+  }
+  if (!options.length) return { error: `${where}.options must be a non-empty array of strings or numbers.` };
+  return { options };
+}
+
 function additionalFieldsRecord(config: unknown): Record<string, unknown> | undefined {
   const record = asRecord(config);
   if (!record) return undefined;
@@ -588,13 +620,35 @@ function readAdditionalFields(config: unknown): AdditionalFieldsConfig | undefin
     } else seen.add(property);
 
     const type = entry.type;
-    if (type !== "string" && type !== "number" && type !== "boolean") {
-      errors.push(`${where}.type must be "string", "number", or "boolean".`);
+    if (type !== "string" && type !== "number" && type !== "boolean" && type !== "enum") {
+      errors.push(`${where}.type must be "string", "number", "boolean", or "enum".`);
     }
     const label = typeof entry.label === "string" ? entry.label.trim() : "";
     if (!label) errors.push(`${where}.label must be a non-empty string.`);
-    if (!errors.length && property && (type === "string" || type === "number" || type === "boolean")) {
-      fields.push({ property, type, label });
+
+    let options: (string | number)[] | undefined;
+    if (type === "enum") {
+      const rawOptions = entry.options;
+      if (!Array.isArray(rawOptions) || rawOptions.length === 0) {
+        errors.push(`${where}.options must be a non-empty array of strings or numbers.`);
+      } else {
+        const parsed = parseEnumOptions(rawOptions, where);
+        if (parsed.error) errors.push(parsed.error);
+        else options = parsed.options;
+      }
+    }
+
+    if (
+      !errors.length &&
+      property &&
+      (type === "string" || type === "number" || type === "boolean" || type === "enum")
+    ) {
+      fields.push({
+        property,
+        type,
+        label,
+        ...(type === "enum" && options ? { options } : {}),
+      });
     }
   });
 

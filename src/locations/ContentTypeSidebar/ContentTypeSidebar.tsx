@@ -38,6 +38,7 @@ const COMPLEX_FIELD = `{
     "controls": true,
     "loop": false
   },
+  "minNumberOfAssets": 1,
   "additionalFields": [
     {
       "property": "caption",
@@ -53,6 +54,12 @@ const COMPLEX_FIELD = `{
       "property": "featured",
       "type": "boolean",
       "label": "Featured"
+    },
+    {
+      "property": "layout",
+      "type": "enum",
+      "label": "Layout",
+      "options": ["full", "split"]
     }
   ],
   "suppressMetadata": true,
@@ -77,6 +84,7 @@ const KEYS: { key: string; type: string; defaultValue: string }[] = [
   { key: "type", type: "string[]", defaultValue: '["image", "video"]' },
   { key: "desktopMobileMode", type: "boolean", defaultValue: "true" },
   { key: "maxNumberOfAssets", type: "number", defaultValue: "1" },
+  { key: "minNumberOfAssets", type: "number", defaultValue: "—" },
   { key: "suppressMetadata", type: "boolean", defaultValue: "false" },
   { key: "compactLanguage", type: "string", defaultValue: "en_US" },
   { key: "video", type: "object", defaultValue: "autoplay: true, muted: true, controls: true, loop: false" },

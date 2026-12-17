@@ -233,12 +233,26 @@ Add one JSON custom field. A Group around it is optional.
   "additionalFields": [
     { "property": "uniqueId", "type": "boolean", "label": "Unique ID" },
     { "property": "caption", "type": "string", "label": "Caption" },
-    { "property": "rank", "type": "number", "label": "Rank" }
+    { "property": "rank", "type": "number", "label": "Rank" },
+    { "property": "layout", "type": "enum", "label": "Layout", "options": ["full", "split"] },
+    { "property": "tier", "type": "enum", "label": "Tier", "options": [1, 2, 3] }
   ]
 }
 ```
 
-Author values save on each asset under `additional`.
+Author values save on each asset under `additional`. An `enum` field needs a non-empty `options` array of all strings or all numbers (not mixed). Authors pick from a dropdown; the chosen string or number is what gets saved.
+
+**Minimum and maximum asset count**
+
+```json
+{
+  "type": ["image"],
+  "minNumberOfAssets": 2,
+  "maxNumberOfAssets": 4
+}
+```
+
+`maxNumberOfAssets` caps how many files Compact View can select (default `1`). `minNumberOfAssets` is optional; when set, the field is invalid until at least that many assets are present. A min above the max is capped at the max.
 
 **PDF / documents**
 
@@ -324,7 +338,7 @@ Documents save identity, a view `url`, a `downloadUrl` (`url` with `download=tru
 
 `type` is `"image"`, `"video"`, and/or `"pdf"`. Omit it and the field allows images and videos. `"desktopMobileMode": false` turns off the desktop/mobile split and uses the profile’s desktop values. `"suppressMetadata": true` stores `id`, asset `type`, and `transformBaseUrl`, plus crop fields, alt, video playback, and `additional`.
 
-Until an asset is chosen, the field shows **+ Choose Asset(s)**. A selected row uses **Change Asset(s)**. **Add Asset(s)** stays under the list until `maxNumberOfAssets` is reached. Closing Compact View without confirming leaves the current assets in place. A newly added asset uses the same file for desktop and mobile until the author picks a different mobile file. Images and videos may each have a separate mobile file of the same kind. Documents may not. Videos still have no crop, focal point, mirror, or DAT URL.
+Until an asset is chosen, the field shows **+ Choose Asset(s)**. A selected row uses **Change Asset(s)**. **Add Asset(s)** stays under the list until `maxNumberOfAssets` is reached. When `minNumberOfAssets` is set and the count is still below that floor, the field shows an error and marks itself invalid for save (when the host supports field validity). Closing Compact View without confirming leaves the current assets in place. A newly added asset uses the same file for desktop and mobile until the author picks a different mobile file. Images and videos may each have a separate mobile file of the same kind. Documents may not. Videos still have no crop, focal point, mirror, or DAT URL.
 
 `compactViewConfig` passes [Universal Compact View](https://developers.bynder.com/universal-compact-view) props through. `assetTypes` there applies only when `type` is omitted. This app does not set `assetFilter.predefinedAssetType` by default: Bynder hides search and filters when `assetFilter` is present unless `showToolbar` is true. `custom_settings.compact_view_options` is still accepted as an alias of `compactViewConfig`.
 
@@ -346,11 +360,12 @@ Field **Config Parameter** unless the row says App Config. A field key replaces 
 | `desktopMobileMode` | `boolean` | `true` | | Dual desktop/mobile crops. `false` = one crop per asset; the UI never says desktop or mobile. Example: `false` |
 | `suppressMetadata` | `boolean` | `false` | | Drop `name` and `webImage` from the saved JSON. Keeps `id`, `type`, `transformBaseUrl`, crop fields, and alt text. Use this when an entry will not save because the JSON field is over 10KB. Example: `true` |
 | `maxNumberOfAssets` | `number` | `1` | `advanced.max_limit` | Cap on selected assets. `1` is Single Select. Values above 1 use Multi Select. Example: `3` |
+| `minNumberOfAssets` | `number` | none (no minimum) | `minAssets`, `minLimit` | Minimum assets required for the field to be valid. Capped at `maxNumberOfAssets`. Example: `2` |
 | `compactLanguage` | `string` | `en_US` | | Compact View locale. Example: `"en_US"` |
 | `video` | `object` | autoplay, mute, and controls on; loop off | `videoAutoplay`, `videoMuted`, `videoControls`, `videoLoop` | Defaults for Autoplay, Mute, Controls, and Loop. Those flags save on the asset as `video`. Example: `{ "controls": true, "loop": false }` |
 | `allowFit` | `boolean` | `false` | | When true, authors may choose **Fit** (whole image letterboxed via Bynder `transform:extend`) instead of **Fill**, plus a letterbox color (auto / transparent / Neutral `#F2F1EF` / white / custom). Off by default. |
 | `defaults` | `object` | Fill, center focal, mirror off | | New-image editor defaults: `operation`, `extendBackground`, `extendBackgroundColor`, `mirror`, `focalPoint`. Field keys win over App Config. Does not rewrite existing assets. See example above. |
-| `additionalFields` | `additionalField[]` | none | | Extra author inputs. Each item is `{ "property", "type", "label" }` with `type` `"string"`, `"number"`, or `"boolean"`. Values save under `additional`. An invalid list replaces the custom field with a red error. |
+| `additionalFields` | `additionalField[]` | none | | Extra author inputs. Each item is `{ "property", "type", "label" }` with `type` `"string"`, `"number"`, `"boolean"`, or `"enum"`. Enum fields also need `"options"` (all strings or all numbers). Values save under `additional`. An invalid list replaces the custom field with a red error. |
 | `compactViewConfig` | `object` | images and videos | `custom_settings.compact_view_options` | [Universal Compact View](https://developers.bynder.com/universal-compact-view) props we pass through. Portal URL, callbacks, and `mode` are not taken from here. |
 | `custom_settings.dat_settings` | `object` | omitted | | Marketplace DAT presets. `default` becomes Compact View `defaultImageDerivativeName`. |
 | `advanced.max_limit` | `number` | `1` | | Same as `maxNumberOfAssets`. Example: `4` |

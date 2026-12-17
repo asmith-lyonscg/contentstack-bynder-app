@@ -210,19 +210,37 @@ describe("resolveCompactViewConfig", () => {
         { maxNumberOfAssets: 3 },
         { bynderPortalUrl: "acme.getbynder.com" }
       )
-    ).toMatchObject({ maxLimit: 3, mode: "MultiSelect" });
+    ).toMatchObject({ maxLimit: 3, minLimit: 0, mode: "MultiSelect" });
     expect(
       resolveCompactViewConfig(
         { maxNumberOfAssets: 1 },
         { bynderPortalUrl: "acme.getbynder.com" }
       )
-    ).toMatchObject({ maxLimit: 1, mode: "SingleSelect" });
+    ).toMatchObject({ maxLimit: 1, minLimit: 0, mode: "SingleSelect" });
     expect(
       resolveCompactViewConfig(
         { maxNumberOfAssets: 3, compactMode: "SingleSelectFile" },
         { bynderPortalUrl: "acme.getbynder.com" }
       )
     ).toMatchObject({ maxLimit: 3, mode: "MultiSelect" });
+  });
+
+  it("reads minNumberOfAssets and caps it at the max", () => {
+    expect(
+      resolveCompactViewConfig(
+        { minNumberOfAssets: 2, maxNumberOfAssets: 4 },
+        { bynderPortalUrl: "acme.getbynder.com" }
+      )
+    ).toMatchObject({ minLimit: 2, maxLimit: 4, mode: "MultiSelect" });
+    expect(
+      resolveCompactViewConfig(
+        { minNumberOfAssets: 5, maxNumberOfAssets: 3 },
+        { bynderPortalUrl: "acme.getbynder.com" }
+      )
+    ).toMatchObject({ minLimit: 3, maxLimit: 3 });
+    expect(
+      resolveCompactViewConfig({}, { minNumberOfAssets: 1, maxNumberOfAssets: 1 })
+    ).toMatchObject({ minLimit: 1, maxLimit: 1, mode: "SingleSelect" });
   });
 });
 
@@ -693,6 +711,8 @@ describe("resolveAdditionalFields", () => {
             { property: "uniqueId", type: "boolean", label: "some label" },
             { property: "caption", type: "string", label: "Caption" },
             { property: "rank", type: "number", label: "Rank" },
+            { property: "layout", type: "enum", label: "Layout", options: ["full", "split"] },
+            { property: "tier", type: "enum", label: "Tier", options: [1, 2, 3] },
           ],
         },
         { additionalFields: [{ property: "fromApp", type: "boolean", label: "App" }] }
@@ -702,8 +722,30 @@ describe("resolveAdditionalFields", () => {
         { property: "uniqueId", type: "boolean", label: "some label" },
         { property: "caption", type: "string", label: "Caption" },
         { property: "rank", type: "number", label: "Rank" },
+        { property: "layout", type: "enum", label: "Layout", options: ["full", "split"] },
+        { property: "tier", type: "enum", label: "Tier", options: [1, 2, 3] },
       ],
     });
+  });
+
+  it("rejects invalid enum additionalFields", async () => {
+    const { resolveAdditionalFields } = await import("./fieldConfig");
+    expect(
+      resolveAdditionalFields(
+        { additionalFields: [{ property: "layout", type: "enum", label: "Layout" }] },
+        {}
+      ).error
+    ).toMatch(/options must be a non-empty array/);
+    expect(
+      resolveAdditionalFields(
+        {
+          additionalFields: [
+            { property: "layout", type: "enum", label: "Layout", options: ["full", 2] },
+          ],
+        },
+        {}
+      ).error
+    ).toMatch(/all strings or all numbers/);
   });
 
   it("uses app config when the field does not set additionalFields", async () => {

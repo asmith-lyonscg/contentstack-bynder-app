@@ -144,6 +144,42 @@ function AdditionalFields({
             </label>
           );
         }
+        if (field.type === "enum") {
+          const options = field.options ?? [];
+          const numberEnum = options.length > 0 && typeof options[0] === "number";
+          const selected =
+            typeof current === "string" || typeof current === "number" ? String(current) : "";
+          const missing =
+            selected && !options.some((option) => String(option) === selected) ? [current as string | number] : [];
+          return (
+            <label key={field.property} className="field">
+              <span>{field.label}</span>
+              <select
+                value={selected}
+                onChange={(event) => {
+                  const raw = event.target.value;
+                  if (raw === "") {
+                    onChange(field.property, undefined);
+                    return;
+                  }
+                  if (numberEnum) {
+                    const next = Number(raw);
+                    if (Number.isFinite(next)) onChange(field.property, next);
+                    return;
+                  }
+                  onChange(field.property, raw);
+                }}
+              >
+                <option value="">—</option>
+                {[...options, ...missing].map((option) => (
+                  <option key={String(option)} value={String(option)}>
+                    {String(option)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          );
+        }
         return (
           <label key={field.property} className="field">
             <span>{field.label}</span>
@@ -1557,6 +1593,26 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
     entry?.onSave?.(() => setChangedOnLoad(false));
   }, [customField]);
 
+  const minAssets = compact.minLimit ?? 0;
+  const assetCount = settings.assets?.length ?? 0;
+  const meetsMinAssets = assetCount >= minAssets;
+  const minAssetsMessage =
+    minAssets <= 0 || meetsMinAssets
+      ? undefined
+      : minAssets === 1
+        ? "Select at least 1 asset before saving."
+        : `Select at least ${minAssets} assets before saving.`;
+
+  useEffect(() => {
+    if (!customField || editorHost) return;
+    const field = customField.field as {
+      setValidity?: (isValid: boolean, options?: { message?: string }) => void;
+    };
+    if (typeof field.setValidity !== "function") return;
+    if (meetsMinAssets) field.setValidity(true);
+    else field.setValidity(false, { message: minAssetsMessage });
+  }, [customField, editorHost, meetsMinAssets, minAssetsMessage]);
+
   useEffect(() => rememberBynderSession(() => setBynderTokenTick((tick) => tick + 1)), []);
 
   useEffect(() => {
@@ -1874,6 +1930,12 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
           </p>
         </div>
       </header>
+
+      {minAssetsMessage ? (
+        <div className="notice-card error compact" role="alert">
+          <strong>Not enough assets.</strong> {minAssetsMessage}
+        </div>
+      ) : null}
 
       {originalSizeBlocked ? (
         <div className="notice-card warning compact" role="status">

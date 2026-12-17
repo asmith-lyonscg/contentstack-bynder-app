@@ -102,6 +102,8 @@ export interface CompactViewConfig {
   embedType?: "script" | "iframe";
   assetFilter?: CompactAssetFilter;
   maxLimit?: number;
+  /** Minimum assets required for the field to be valid. `0` / omitted = no minimum. */
+  minLimit?: number;
   datPresets?: DatPresetSettings;
 }
 
@@ -296,6 +298,8 @@ export interface AppInstallationConfig {
   desktopMobileMode?: boolean;
   /** Cap on assets in this field. Default 1. Values above 1 use Compact View MultiSelect. */
   maxNumberOfAssets?: number;
+  /** Minimum assets required. Optional; omitted / `0` means no minimum. Capped at `maxNumberOfAssets`. */
+  minNumberOfAssets?: number;
   /**
    * Bynder DAT limit on either side of a transformed image. Default 2000.
    * A request above this comes back as the original file.
@@ -311,12 +315,17 @@ export interface AppInstallationConfig {
   profiles?: Record<string, RenderProfile>;
 }
 
-export type AdditionalFieldType = "string" | "number" | "boolean";
+export type AdditionalFieldType = "string" | "number" | "boolean" | "enum";
 
 export interface AdditionalFieldDefinition {
   property: string;
   type: AdditionalFieldType;
   label: string;
+  /**
+   * Choices when `type` is `"enum"`. All strings or all numbers (not mixed).
+   * The selected value is saved under `additional`.
+   */
+  options?: readonly (string | number)[];
 }
 
 export const DEFAULT_COMPACT_ASSET_TYPES: CompactAssetType[] = ["IMAGE", "VIDEO"];

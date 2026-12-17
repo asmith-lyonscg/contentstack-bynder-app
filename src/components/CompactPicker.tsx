@@ -1300,9 +1300,13 @@ export function CompactPicker({
           ) : null}
           </ul>
         </div>
-      {canPickMultiple ? (
+      {canPickMultiple || (compact.minLimit ?? 0) > 0 ? (
         <p className="compact-limit-hint">
-          Up to {compact.maxLimit} asset{compact.maxLimit === 1 ? "" : "s"}
+          {(compact.minLimit ?? 0) > 0 && (compact.minLimit ?? 0) === maxAssets
+            ? `Select ${maxAssets} asset${maxAssets === 1 ? "" : "s"}`
+            : (compact.minLimit ?? 0) > 0
+              ? `At least ${compact.minLimit}, up to ${maxAssets} asset${maxAssets === 1 ? "" : "s"}`
+              : `Up to ${maxAssets} asset${maxAssets === 1 ? "" : "s"}`}
         </p>
       ) : null}
       {openError ? <p className="compact-open-error">{openError}</p> : null}

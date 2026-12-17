@@ -178,6 +178,31 @@ function pickMaxLimit(value: unknown, depth = 0): number | undefined {
   return undefined;
 }
 
+function pickMinLimit(value: unknown, depth = 0): number | undefined {
+  if (depth > 5) return undefined;
+  let record = asRecord(value);
+  if (!record && typeof value === "string" && value.trim()) {
+    try {
+      record = asRecord(JSON.parse(value));
+    } catch {
+      return undefined;
+    }
+  }
+  if (!record) return undefined;
+  const found =
+    pickNumber(record, "minNumberOfAssets") ??
+    pickNumber(record, "min_number_of_assets") ??
+    pickNumber(record, "minAssets") ??
+    pickNumber(record, "min_limit") ??
+    pickNumber(record, "minLimit");
+  if (found) return found;
+  for (const nestedValue of [record.config, record.custom_settings, record.field_metadata, record.fieldConfig]) {
+    const fromNested = pickMinLimit(nestedValue, depth + 1);
+    if (fromNested) return fromNested;
+  }
+  return undefined;
+}
+
 function firstCompactOptions(fieldConfig: unknown, appConfig: unknown): Record<string, unknown> | null {
   return compactViewOptionsFrom(fieldConfig) ?? compactViewOptionsFrom(appConfig);
 }
@@ -187,6 +212,8 @@ export function resolveCompactViewConfig(fieldConfig: unknown, appConfig: unknow
   const field = asRecord(fieldConfig);
   const app = asRecord(appConfig);
   const maxLimit = pickMaxLimit(fieldConfig) ?? pickMaxLimit(appConfig) ?? 1;
+  const rawMin = pickMinLimit(fieldConfig) ?? pickMinLimit(appConfig) ?? 0;
+  const minLimit = Math.max(0, Math.min(rawMin, maxLimit));
   // Never SingleSelectFile — DAT uses files.transformBaseUrl on the asset.
   const mode = maxLimit > 1 ? "MultiSelect" : "SingleSelect";
   const pickedFilter = pickAssetFilter(options);
@@ -227,6 +254,7 @@ export function resolveCompactViewConfig(fieldConfig: unknown, appConfig: unknow
     embedType: options?.embedType === "iframe" ? "iframe" : options?.embedType === "script" ? "script" : undefined,
     assetFilter,
     maxLimit,
+    minLimit,
     datPresets,
   };
 }
