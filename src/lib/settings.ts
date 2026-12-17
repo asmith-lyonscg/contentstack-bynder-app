@@ -245,10 +245,10 @@ function copyAuthorProperties(
   else delete next.additional;
 }
 
-/** Puts configured additionalFields under `additional`. Booleans default to false so the key is saved. */
+/** Puts configured additionalFields under `additional`. Booleans default to false; enum `isDefault` seeds when missing. */
 export function applyAuthorFields(
   asset: SavedBynderAsset,
-  fields: readonly Pick<AdditionalFieldDefinition, "property" | "type">[]
+  fields: readonly Pick<AdditionalFieldDefinition, "property" | "type" | "options">[]
 ): SavedBynderAsset {
   if (!fields.length) return asset;
   const root = asset as unknown as Record<string, unknown>;
@@ -260,6 +260,10 @@ export function applyAuthorFields(
     if (typeof value === "string" && value === "") continue;
     else if (isAuthorValue(value)) additional[field.property] = value;
     else if (field.type === "boolean") additional[field.property] = false;
+    else if (field.type === "enum") {
+      const fallback = field.options?.find((option) => option.isDefault)?.value;
+      if (fallback !== undefined) additional[field.property] = fallback;
+    }
   }
   const next: SavedBynderAsset = { ...asset };
   for (const field of fields) delete (next as unknown as Record<string, unknown>)[field.property];
@@ -437,7 +441,7 @@ export function buildSettingsPayload(
     assets?: unknown[];
     omitWebImage?: boolean;
     omitName?: boolean;
-    authorFields?: readonly Pick<AdditionalFieldDefinition, "property" | "type">[];
+    authorFields?: readonly Pick<AdditionalFieldDefinition, "property" | "type" | "options">[];
   }
 ): BynderImageSettings {
   const pick = <K extends "activeAssetId" | "activeViewport">(

@@ -713,6 +713,18 @@ describe("resolveAdditionalFields", () => {
             { property: "rank", type: "number", label: "Rank" },
             { property: "layout", type: "enum", label: "Layout", options: ["full", "split"] },
             { property: "tier", type: "enum", label: "Tier", options: [1, 2, 3] },
+            {
+              property: "theme",
+              type: "enum",
+              label: "Theme",
+              options: [
+                { value: "light", label: "Light", isDefault: true },
+                { value: "dark", label: "Dark" },
+              ],
+              showInSummary: true,
+              required: true,
+              unique: true,
+            },
           ],
         },
         { additionalFields: [{ property: "fromApp", type: "boolean", label: "App" }] }
@@ -722,8 +734,37 @@ describe("resolveAdditionalFields", () => {
         { property: "uniqueId", type: "boolean", label: "some label" },
         { property: "caption", type: "string", label: "Caption" },
         { property: "rank", type: "number", label: "Rank" },
-        { property: "layout", type: "enum", label: "Layout", options: ["full", "split"] },
-        { property: "tier", type: "enum", label: "Tier", options: [1, 2, 3] },
+        {
+          property: "layout",
+          type: "enum",
+          label: "Layout",
+          options: [
+            { value: "full", label: "full" },
+            { value: "split", label: "split" },
+          ],
+        },
+        {
+          property: "tier",
+          type: "enum",
+          label: "Tier",
+          options: [
+            { value: 1, label: "1" },
+            { value: 2, label: "2" },
+            { value: 3, label: "3" },
+          ],
+        },
+        {
+          property: "theme",
+          type: "enum",
+          label: "Theme",
+          options: [
+            { value: "light", label: "Light", isDefault: true },
+            { value: "dark", label: "Dark" },
+          ],
+          showInSummary: true,
+          required: true,
+          unique: true,
+        },
       ],
     });
   });
@@ -746,6 +787,24 @@ describe("resolveAdditionalFields", () => {
         {}
       ).error
     ).toMatch(/all strings or all numbers/);
+    expect(
+      resolveAdditionalFields(
+        {
+          additionalFields: [
+            {
+              property: "theme",
+              type: "enum",
+              label: "Theme",
+              options: [
+                { value: "a", label: "A", isDefault: true },
+                { value: "b", label: "B", isDefault: true },
+              ],
+            },
+          ],
+        },
+        {}
+      ).error
+    ).toMatch(/isDefault on only one/);
   });
 
   it("uses app config when the field does not set additionalFields", async () => {

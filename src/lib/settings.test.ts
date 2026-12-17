@@ -352,6 +352,32 @@ describe("buildSettingsPayload", () => {
     expect(next.assets?.[0]).toMatchObject({ additional: { uniqueId: true } });
     expect(next.assets?.[0]).not.toHaveProperty("uniqueId");
   });
+
+  it("seeds enum isDefault when an asset has no value yet", () => {
+    const current = emptySettings();
+    current.assets = [
+      {
+        id: "desk",
+        transformBaseUrl: "https://portal.bynder.com/transform/desk.jpg",
+        focalPoint: { x: 0.5, y: 0.5 },
+        transform: { ...DEFAULT_TRANSFORM },
+      },
+    ];
+    const next = buildSettingsPayload(current, {
+      assets: current.assets,
+      authorFields: [
+        {
+          property: "theme",
+          type: "enum",
+          options: [
+            { value: "light", label: "Light", isDefault: true },
+            { value: "dark", label: "Dark" },
+          ],
+        },
+      ],
+    });
+    expect(next.assets?.[0]?.additional).toEqual({ theme: "light" });
+  });
 });
 
 describe("parseSavedSettings", () => {

@@ -234,13 +234,30 @@ Add one JSON custom field. A Group around it is optional.
     { "property": "uniqueId", "type": "boolean", "label": "Unique ID" },
     { "property": "caption", "type": "string", "label": "Caption" },
     { "property": "rank", "type": "number", "label": "Rank" },
-    { "property": "layout", "type": "enum", "label": "Layout", "options": ["full", "split"] },
-    { "property": "tier", "type": "enum", "label": "Tier", "options": [1, 2, 3] }
+    {
+      "property": "tier",
+      "type": "enum",
+      "label": "Tier",
+      "options": [
+        { "value": 1, "label": "One", "isDefault": true },
+        { "value": 2, "label": "Two" },
+        { "value": 3, "label": "Three" }
+      ],
+      "showInSummary": true,
+      "required": true,
+      "unique": true
+    },
+    { "property": "layout", "type": "enum", "label": "Layout", "options": ["full", "split"] }
   ]
 }
 ```
 
-Author values save on each asset under `additional`. An `enum` field needs a non-empty `options` array of all strings or all numbers (not mixed). Authors pick from a dropdown; the chosen string or number is what gets saved.
+Author values save on each asset under `additional`.
+
+- **`enum`**: `options` is a non-empty array of all strings, all numbers, or `{ "value", "label", "isDefault?" }` objects (values still all strings or all numbers). Plain string/number options use the value as the label. At most one `isDefault`; that value is seeded on new assets.
+- **`showInSummary`**: when `true`, the list row gets a column for this field (enum cells show the option label).
+- **`required`**: author must set a value on every asset. Required fields render at the top of the crop/settings editor, above Desktop/Mobile. Boolean `false` counts as set; empty string / missing enum does not.
+- **`unique`**: values must differ across assets in the field (blank values are ignored for uniqueness).
 
 **Minimum and maximum asset count**
 
@@ -365,7 +382,7 @@ Field **Config Parameter** unless the row says App Config. A field key replaces 
 | `video` | `object` | autoplay, mute, and controls on; loop off | `videoAutoplay`, `videoMuted`, `videoControls`, `videoLoop` | Defaults for Autoplay, Mute, Controls, and Loop. Those flags save on the asset as `video`. Example: `{ "controls": true, "loop": false }` |
 | `allowFit` | `boolean` | `false` | | When true, authors may choose **Fit** (whole image letterboxed via Bynder `transform:extend`) instead of **Fill**, plus a letterbox color (auto / transparent / Neutral `#F2F1EF` / white / custom). Off by default. |
 | `defaults` | `object` | Fill, center focal, mirror off | | New-image editor defaults: `operation`, `extendBackground`, `extendBackgroundColor`, `mirror`, `focalPoint`. Field keys win over App Config. Does not rewrite existing assets. See example above. |
-| `additionalFields` | `additionalField[]` | none | | Extra author inputs. Each item is `{ "property", "type", "label" }` with `type` `"string"`, `"number"`, `"boolean"`, or `"enum"`. Enum fields also need `"options"` (all strings or all numbers). Values save under `additional`. An invalid list replaces the custom field with a red error. |
+| `additionalFields` | `additionalField[]` | none | | Extra author inputs. Each item is `{ "property", "type", "label" }` with `type` `"string"`, `"number"`, `"boolean"`, or `"enum"`. Enum fields need `"options"` (strings, numbers, or `{ value, label, isDefault? }`). Optional flags: `showInSummary`, `required`, `unique`. Values save under `additional`. An invalid list replaces the custom field with a red error. |
 | `compactViewConfig` | `object` | images and videos | `custom_settings.compact_view_options` | [Universal Compact View](https://developers.bynder.com/universal-compact-view) props we pass through. Portal URL, callbacks, and `mode` are not taken from here. |
 | `custom_settings.dat_settings` | `object` | omitted | | Marketplace DAT presets. `default` becomes Compact View `defaultImageDerivativeName`. |
 | `advanced.max_limit` | `number` | `1` | | Same as `maxNumberOfAssets`. Example: `4` |

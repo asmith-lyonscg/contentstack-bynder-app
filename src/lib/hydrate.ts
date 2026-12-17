@@ -9,7 +9,7 @@ export interface HydrateOptions {
   cropConfig: CropFieldConfig;
   omitWebImage?: boolean;
   omitName?: boolean;
-  authorFields?: readonly Pick<AdditionalFieldDefinition, "property" | "type">[];
+  authorFields?: readonly Pick<AdditionalFieldDefinition, "property" | "type" | "options">[];
 }
 
 export interface HydrateResult {

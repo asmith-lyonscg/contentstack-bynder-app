@@ -80,6 +80,10 @@ interface CompactPickerProps {
   onCopyValue?: (id: string) => void | Promise<void>;
   /** Paste a copied asset value into this field. */
   onPasteValue?: () => Promise<"pasted" | "empty" | "invalid" | "filtered">;
+  /** Additional-field columns shown in the asset list (`showInSummary`). */
+  summaryColumns?: { property: string; label: string }[];
+  /** Display text per asset id → property for summary columns. */
+  summaryCells?: Record<string, Record<string, string>>;
 }
 
 function ThumbImage({
@@ -435,6 +439,8 @@ export function CompactPicker({
   onPasteValue,
   mobileFiles,
   deliveryUrls,
+  summaryColumns = [],
+  summaryCells,
 }: CompactPickerProps) {
   const [openError, setOpenError] = useState<string>();
   const [blockedMessage, setBlockedMessage] = useState<string>();
@@ -787,13 +793,18 @@ export function CompactPicker({
     canReorder ? "is-multi" : "",
     showMobileColumn ? "" : "is-single-viewport",
     hasSplitAssets ? "has-split-actions" : "",
+    summaryColumns.length ? "has-summary" : "",
   ]
     .filter(Boolean)
     .join(" ");
+  const boardStyle =
+    summaryColumns.length > 0
+      ? ({ ["--summary-cols" as string]: String(summaryColumns.length) } as CSSProperties)
+      : undefined;
 
   return (
     <div className="compact-picker">
-      <div className={boardClass}>
+      <div className={boardClass} style={boardStyle}>
         <div className="compact-board-title">{countLabel}</div>
         <div className="asset-list-head">
           {canReorder ? <span className="asset-grab is-spacer" aria-hidden /> : null}
@@ -807,6 +818,11 @@ export function CompactPicker({
           )}
           <span className="asset-col-name">Name</span>
           <span className="asset-col-type">Type</span>
+          {summaryColumns.map((column) => (
+            <span key={column.property} className="asset-col-summary" title={column.label}>
+              {column.label}
+            </span>
+          ))}
           <span className="asset-col-actions">Actions</span>
         </div>
         <ul
@@ -1155,6 +1171,18 @@ export function CompactPicker({
                       typeLabel
                     )}
                   </span>
+                  {summaryColumns.map((column) => {
+                    const text = summaryCells?.[asset.id]?.[column.property] ?? "";
+                    return (
+                      <span
+                        key={column.property}
+                        className="asset-summary"
+                        title={text ? `${column.label}: ${text}` : column.label}
+                      >
+                        {text || "—"}
+                      </span>
+                    );
+                  })}
                   <span className={pairActions ? "asset-row-actions is-pair" : "asset-row-actions"}>
                     {!showMobileColumn ? (
                       <>

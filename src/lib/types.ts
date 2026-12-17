@@ -317,15 +317,32 @@ export interface AppInstallationConfig {
 
 export type AdditionalFieldType = "string" | "number" | "boolean" | "enum";
 
+/** One choice for an `enum` additional field. Plain string/number config options normalize to this. */
+export interface AdditionalFieldEnumOption {
+  value: string | number;
+  label: string;
+  /** When set, new assets seed this value if none is stored yet. Only one option may set it. */
+  isDefault?: boolean;
+}
+
 export interface AdditionalFieldDefinition {
   property: string;
   type: AdditionalFieldType;
   label: string;
   /**
-   * Choices when `type` is `"enum"`. All strings or all numbers (not mixed).
-   * The selected value is saved under `additional`.
+   * Choices when `type` is `"enum"`. Values are all strings or all numbers (not mixed).
+   * Config may use plain string/number entries or `{ value, label, isDefault? }` objects.
    */
-  options?: readonly (string | number)[];
+  options?: readonly AdditionalFieldEnumOption[];
+  /** Show this value in the asset list row (own column). */
+  showInSummary?: boolean;
+  /**
+   * Author must set a value. Renders above the Desktop/Mobile tabs in the editor.
+   * Empty string / missing enum is invalid; boolean `false` counts as set.
+   */
+  required?: boolean;
+  /** Values must be unique across every asset in this field (empty values ignored for uniqueness). */
+  unique?: boolean;
 }
 
 export const DEFAULT_COMPACT_ASSET_TYPES: CompactAssetType[] = ["IMAGE", "VIDEO"];

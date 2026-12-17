@@ -72,6 +72,11 @@ import {
 } from "../../lib/profiles";
 import { resolvePersistPolicy } from "../../lib/persistKeys";
 import {
+  additionalFieldIssues,
+  formatSummaryCells,
+  summaryAdditionalFields,
+} from "../../lib/additionalFields";
+import {
   asSavedAsset,
   asSavedAssets,
   buildSettingsPayload,
@@ -122,16 +127,24 @@ function AdditionalFields({
   fields,
   values,
   onChange,
+  className,
 }: {
   fields: AdditionalFieldDefinition[];
   values?: Record<string, string | number | boolean>;
   onChange: (property: string, value: string | number | boolean | undefined) => void;
+  className?: string;
 }) {
   if (!fields.length) return null;
   return (
-    <div className="additional-fields">
+    <div className={["additional-fields", className].filter(Boolean).join(" ")}>
       {fields.map((field) => {
         const current = values?.[field.property];
+        const label = (
+          <>
+            {field.label}
+            {field.required ? <span className="additional-required" aria-hidden> *</span> : null}
+          </>
+        );
         if (field.type === "boolean") {
           return (
             <label key={field.property} className="video-option">
@@ -140,22 +153,22 @@ function AdditionalFields({
                 checked={current === true}
                 onChange={(event) => onChange(field.property, event.target.checked)}
               />
-              {field.label}
+              {label}
             </label>
           );
         }
         if (field.type === "enum") {
           const options = field.options ?? [];
-          const numberEnum = options.length > 0 && typeof options[0] === "number";
+          const numberEnum = options.length > 0 && typeof options[0]?.value === "number";
           const selected =
             typeof current === "string" || typeof current === "number" ? String(current) : "";
-          const missing =
-            selected && !options.some((option) => String(option) === selected) ? [current as string | number] : [];
+          const known = options.some((option) => String(option.value) === selected);
           return (
             <label key={field.property} className="field">
-              <span>{field.label}</span>
+              <span>{label}</span>
               <select
                 value={selected}
+                required={field.required}
                 onChange={(event) => {
                   const raw = event.target.value;
                   if (raw === "") {
@@ -170,21 +183,25 @@ function AdditionalFields({
                   onChange(field.property, raw);
                 }}
               >
-                <option value="">—</option>
-                {[...options, ...missing].map((option) => (
-                  <option key={String(option)} value={String(option)}>
-                    {String(option)}
+                <option value="">{field.required ? "Select…" : "—"}</option>
+                {options.map((option) => (
+                  <option key={String(option.value)} value={String(option.value)}>
+                    {option.label}
                   </option>
                 ))}
+                {selected && !known ? (
+                  <option value={selected}>{selected}</option>
+                ) : null}
               </select>
             </label>
           );
         }
         return (
           <label key={field.property} className="field">
-            <span>{field.label}</span>
+            <span>{label}</span>
             <input
               type={field.type === "number" ? "number" : "text"}
+              required={field.required}
               value={field.type === "number" ? (typeof current === "number" ? current : "") : typeof current === "string" ? current : ""}
               onChange={(event) => {
                 const raw = event.target.value;
@@ -1602,6 +1619,28 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
       : minAssets === 1
         ? "Select at least 1 asset before saving."
         : `Select at least ${minAssets} assets before saving.`;
+  const requiredAdditionalFields = useMemo(
+    () => additionalFields.fields.filter((field) => field.required),
+    [additionalFields.fields]
+  );
+  const optionalAdditionalFields = useMemo(
+    () => additionalFields.fields.filter((field) => !field.required),
+    [additionalFields.fields]
+  );
+  const summaryColumns = useMemo(
+    () => summaryAdditionalFields(additionalFields.fields),
+    [additionalFields.fields]
+  );
+  const summaryCells = useMemo(
+    () => formatSummaryCells(additionalFields.fields, settings.assets),
+    [additionalFields.fields, settings.assets]
+  );
+  const additionalIssues = useMemo(
+    () => additionalFieldIssues(additionalFields.fields, settings.assets),
+    [additionalFields.fields, settings.assets]
+  );
+  const fieldValidityMessage = minAssetsMessage ?? additionalIssues[0];
+  const fieldIsValid = !fieldValidityMessage;
 
   useEffect(() => {
     if (!customField || editorHost) return;
@@ -1609,9 +1648,9 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
       setValidity?: (isValid: boolean, options?: { message?: string }) => void;
     };
     if (typeof field.setValidity !== "function") return;
-    if (meetsMinAssets) field.setValidity(true);
-    else field.setValidity(false, { message: minAssetsMessage });
-  }, [customField, editorHost, meetsMinAssets, minAssetsMessage]);
+    if (fieldIsValid) field.setValidity(true);
+    else field.setValidity(false, { message: fieldValidityMessage });
+  }, [customField, editorHost, fieldIsValid, fieldValidityMessage]);
 
   useEffect(() => rememberBynderSession(() => setBynderTokenTick((tick) => tick + 1)), []);
 
@@ -1936,6 +1975,11 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
           <strong>Not enough assets.</strong> {minAssetsMessage}
         </div>
       ) : null}
+      {additionalIssues.length ? (
+        <div className="notice-card error compact" role="alert">
+          <strong>Additional fields.</strong> {additionalIssues.join(" ")}
+        </div>
+      ) : null}
 
       {originalSizeBlocked ? (
         <div className="notice-card warning compact" role="status">
@@ -2014,6 +2058,8 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
         onReplaceDesktopUrl={(id) => requestDesktopReplace(id)}
         onCopyValue={onCopyAssetValue}
         onPasteValue={onPasteAssetValue}
+        summaryColumns={summaryColumns.map((field) => ({ property: field.property, label: field.label }))}
+        summaryCells={summaryCells}
         deliveryUrls={deliveryUrls}
         mobileFiles={Object.fromEntries(
           (settings.assets ?? [])
@@ -2095,6 +2141,14 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
                 aria-hidden={!editorOpen}
               >
                 <div className="crop-editor-body-inner">
+          {focused && requiredAdditionalFields.length ? (
+            <AdditionalFields
+              className="is-required-block"
+              fields={requiredAdditionalFields}
+              values={authorValues(focusedSaved)}
+              onChange={patchAdditional}
+            />
+          ) : null}
           {desktopMobileMode ? (
           <div className="viewport-toolbar">
             {(!focusedIsVideo && !editingManualUrl) || focusedSaved?.differentMobileAsset ? (
@@ -2318,7 +2372,7 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
                   />
                 </label>
               ) : null}
-              <AdditionalFields fields={additionalFields.fields} values={authorValues(focusedSaved)} onChange={patchAdditional} />
+              <AdditionalFields fields={optionalAdditionalFields} values={authorValues(focusedSaved)} onChange={patchAdditional} />
               {focused ? (
                 <div className="editor-asset-actions">
                   <AssetToolbar
@@ -2548,7 +2602,7 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
                   }
                 />
               </div>}
-              <AdditionalFields fields={additionalFields.fields} values={authorValues(focusedSaved)} onChange={patchAdditional} />
+              <AdditionalFields fields={optionalAdditionalFields} values={authorValues(focusedSaved)} onChange={patchAdditional} />
             </aside>
             <section className="editor-preview">
               {focusedSaved?.differentMobileAsset && activeViewport === "mobile" && !focusedSaved.mobile?.id ? (

@@ -56,10 +56,17 @@ const COMPLEX_FIELD = `{
       "label": "Featured"
     },
     {
-      "property": "layout",
+      "property": "tier",
       "type": "enum",
-      "label": "Layout",
-      "options": ["full", "split"]
+      "label": "Tier",
+      "options": [
+        { "value": 1, "label": "One", "isDefault": true },
+        { "value": 2, "label": "Two" },
+        { "value": 3, "label": "Three" }
+      ],
+      "showInSummary": true,
+      "required": true,
+      "unique": true
     }
   ],
   "suppressMetadata": true,

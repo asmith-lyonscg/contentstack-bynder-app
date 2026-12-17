@@ -315,6 +315,19 @@
   gap: 10px;
 }
 
+.additional-fields.is-required-block {
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid #e6eaf2;
+  border-radius: 8px;
+  background: #fafbfe;
+}
+
+.additional-required {
+  color: #c0392b;
+  font-weight: 700;
+}
+
 .viewport-toolbar {
   display: flex;
   flex-wrap: wrap;

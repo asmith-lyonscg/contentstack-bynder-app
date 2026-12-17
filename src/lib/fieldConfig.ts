@@ -1,6 +1,7 @@
 import { resolveCompactViewConfig as resolveCompactViewOptions } from "./compactOptions";
 import type {
   AdditionalFieldDefinition,
+  AdditionalFieldEnumOption,
   AssetCropSettings,
   CompactViewConfig,
   CropFieldConfig,
@@ -543,35 +544,80 @@ export interface AdditionalFieldsConfig {
   error?: string;
 }
 
+function parseEnumOptionValue(
+  value: unknown,
+  where: string
+): { value?: string | number; error?: string; kind?: "string" | "number" } {
+  if (typeof value === "string") {
+    const text = value.trim();
+    if (!text) return { error: `${where} must be a non-empty string.` };
+    return { value: text, kind: "string" };
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return { value, kind: "number" };
+  }
+  return { error: `${where} must be a string or number.` };
+}
+
 function parseEnumOptions(
   raw: unknown[],
   where: string
-): { options?: (string | number)[]; error?: string } {
-  const options: (string | number)[] = [];
+): { options?: AdditionalFieldEnumOption[]; error?: string } {
+  const options: AdditionalFieldEnumOption[] = [];
   let kind: "string" | "number" | undefined;
+  let defaultCount = 0;
+  const seen = new Set<string>();
+
   for (let i = 0; i < raw.length; i++) {
     const item = raw[i];
-    if (typeof item === "string") {
-      const text = item.trim();
-      if (!text) return { error: `${where}.options[${i}] must be a non-empty string.` };
-      if (kind === "number") {
-        return { error: `${where}.options must be all strings or all numbers, not mixed.` };
+    const optWhere = `${where}.options[${i}]`;
+    let value: string | number | undefined;
+    let label: string | undefined;
+    let isDefault = false;
+    let itemKind: "string" | "number" | undefined;
+
+    if (typeof item === "string" || (typeof item === "number" && Number.isFinite(item))) {
+      const parsed = parseEnumOptionValue(item, optWhere);
+      if (parsed.error || parsed.value === undefined) return { error: parsed.error };
+      value = parsed.value;
+      label = String(parsed.value);
+      itemKind = parsed.kind;
+    } else {
+      const record = asRecord(item);
+      if (!record) {
+        return {
+          error: `${optWhere} must be a string, number, or { value, label, isDefault? } object.`,
+        };
       }
-      kind = "string";
-      if (!options.includes(text)) options.push(text);
-      continue;
-    }
-    if (typeof item === "number" && Number.isFinite(item)) {
-      if (kind === "string") {
-        return { error: `${where}.options must be all strings or all numbers, not mixed.` };
+      const parsed = parseEnumOptionValue(record.value, `${optWhere}.value`);
+      if (parsed.error || parsed.value === undefined) return { error: parsed.error };
+      value = parsed.value;
+      itemKind = parsed.kind;
+      const rawLabel = typeof record.label === "string" ? record.label.trim() : "";
+      label = rawLabel || String(value);
+      if (record.isDefault === true) isDefault = true;
+      else if (record.isDefault != null && record.isDefault !== false) {
+        return { error: `${optWhere}.isDefault must be a boolean when set.` };
       }
-      kind = "number";
-      if (!options.includes(item)) options.push(item);
-      continue;
     }
-    return { error: `${where}.options[${i}] must be a string or number.` };
+
+    if (kind && itemKind && kind !== itemKind) {
+      return { error: `${where}.options values must be all strings or all numbers, not mixed.` };
+    }
+    kind = itemKind;
+    const key = String(value);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (isDefault) defaultCount += 1;
+    if (defaultCount > 1) {
+      return { error: `${where}.options may set isDefault on only one option.` };
+    }
+    options.push({ value: value!, label: label!, ...(isDefault ? { isDefault: true as const } : {}) });
   }
-  if (!options.length) return { error: `${where}.options must be a non-empty array of strings or numbers.` };
+
+  if (!options.length) {
+    return { error: `${where}.options must be a non-empty array of strings, numbers, or option objects.` };
+  }
   return { options };
 }
 
@@ -626,16 +672,31 @@ function readAdditionalFields(config: unknown): AdditionalFieldsConfig | undefin
     const label = typeof entry.label === "string" ? entry.label.trim() : "";
     if (!label) errors.push(`${where}.label must be a non-empty string.`);
 
-    let options: (string | number)[] | undefined;
+    let options: AdditionalFieldEnumOption[] | undefined;
     if (type === "enum") {
       const rawOptions = entry.options;
       if (!Array.isArray(rawOptions) || rawOptions.length === 0) {
-        errors.push(`${where}.options must be a non-empty array of strings or numbers.`);
+        errors.push(
+          `${where}.options must be a non-empty array of strings, numbers, or { value, label, isDefault? } objects.`
+        );
       } else {
         const parsed = parseEnumOptions(rawOptions, where);
         if (parsed.error) errors.push(parsed.error);
         else options = parsed.options;
       }
+    }
+
+    const showInSummary = entry.showInSummary === true;
+    const required = entry.required === true;
+    const unique = entry.unique === true;
+    if (entry.showInSummary != null && entry.showInSummary !== true && entry.showInSummary !== false) {
+      errors.push(`${where}.showInSummary must be a boolean when set.`);
+    }
+    if (entry.required != null && entry.required !== true && entry.required !== false) {
+      errors.push(`${where}.required must be a boolean when set.`);
+    }
+    if (entry.unique != null && entry.unique !== true && entry.unique !== false) {
+      errors.push(`${where}.unique must be a boolean when set.`);
     }
 
     if (
@@ -648,6 +709,9 @@ function readAdditionalFields(config: unknown): AdditionalFieldsConfig | undefin
         type,
         label,
         ...(type === "enum" && options ? { options } : {}),
+        ...(showInSummary ? { showInSummary: true } : {}),
+        ...(required ? { required: true } : {}),
+        ...(unique ? { unique: true } : {}),
       });
     }
   });
