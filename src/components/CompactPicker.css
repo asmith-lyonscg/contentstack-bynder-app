@@ -861,7 +861,9 @@
 @container picker (max-width: 1060px) {
   .asset-col-type,
   .asset-type,
-  .asset-type.is-pair {
+  .asset-type.is-pair,
+  .asset-col-summary,
+  .asset-summary {
     display: none;
   }
 
