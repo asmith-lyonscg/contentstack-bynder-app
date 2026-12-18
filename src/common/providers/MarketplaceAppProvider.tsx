@@ -3,6 +3,7 @@ import ContentstackAppSDK from "@contentstack/app-sdk";
 import type UiLocation from "@contentstack/app-sdk/dist/src/uiLocation";
 import { MarketplaceAppContext } from "../contexts/marketplaceContext";
 import type { AppInstallationConfig } from "../../lib/types";
+import { withSharedProfiles } from "../../lib/sharedProfiles";
 
 interface ProviderProps {
   children?: ReactNode;
@@ -14,18 +15,22 @@ export function MarketplaceAppProvider({ children, whenUnavailable }: ProviderPr
   const [failed, setFailed] = useState(false);
   const [appSdk, setAppSdk] = useState<UiLocation | null>(null);
   const [appConfig, setAppConfig] = useState<AppInstallationConfig | null>(null);
+  const [profilesAssetIssues, setProfilesAssetIssues] = useState<string[]>([]);
 
   useEffect(() => {
     ContentstackAppSDK.init()
       .then(async (sdk) => {
         setAppSdk(sdk);
         sdk.location.CustomField?.frame?.enableAutoResizing();
+        let config: AppInstallationConfig = {};
         try {
-          const config = (await sdk.getConfig()) as AppInstallationConfig;
-          setAppConfig(config ?? {});
+          config = ((await sdk.getConfig()) as AppInstallationConfig) ?? {};
         } catch {
-          setAppConfig({});
+          config = {};
         }
+        const shared = await withSharedProfiles(config, sdk.stack);
+        setProfilesAssetIssues(shared.issues);
+        setAppConfig(shared.config);
       })
       .catch(() => {
         setFailed(true);
@@ -51,6 +56,8 @@ export function MarketplaceAppProvider({ children, whenUnavailable }: ProviderPr
   }
 
   return (
-    <MarketplaceAppContext.Provider value={{ appSdk, appConfig }}>{children}</MarketplaceAppContext.Provider>
+    <MarketplaceAppContext.Provider value={{ appSdk, appConfig, profilesAssetIssues }}>
+      {children}
+    </MarketplaceAppContext.Provider>
   );
 }

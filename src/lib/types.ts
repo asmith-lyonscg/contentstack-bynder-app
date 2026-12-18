@@ -323,6 +323,11 @@ export interface AppInstallationConfig {
   video?: Partial<VideoPlayback>;
   /** Named render profiles. Without one, assets keep their original aspect ratio. */
   profiles?: Record<string, RenderProfile>;
+  /**
+   * UID of a Contentstack JSON asset holding shared profiles (same shape as `profiles`).
+   * Its profiles merge over the inline `profiles`; matching keys in the asset win.
+   */
+  profilesAssetUid?: string;
 }
 
 export type AdditionalFieldType = "string" | "number" | "boolean" | "enum";

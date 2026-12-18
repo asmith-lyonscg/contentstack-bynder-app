@@ -153,6 +153,18 @@ Open **App Configuration** after the app is installed on the stack. Contentstack
 - Keys must be unique, start with a letter, and use letters, numbers, `_`, or `-`. The key `custom` is reserved. Display names must be unique.
 - The editor validates as you type and will not save invalid JSON, a duplicate key, a duplicate display name, or an invalid profile.
 
+### Shared profiles asset
+
+Optional. Keep render profiles in one Contentstack JSON asset so every field in the stack reads them from one place. Set **Profiles asset UID** in App Configuration to that asset's UID.
+
+1. In Contentstack, open **Assets** and upload a JSON file, such as `profiles.json`. Use the same object shape as **Render profiles** above.
+2. Open the asset and copy its **UID**. Paste it into **Profiles asset UID** on the App Configuration screen, click **Validate**, then **Save**.
+3. To change profiles, replace the file on the same asset so its UID stays the same. Then reload the entry. Fields read the asset when the app loads.
+
+Asset profiles merge over the inline **Render profiles**. If a key exists in both, the asset wins. A missing or unreadable asset does not break the field. It keeps the inline profiles and shows a warning. Validate reports why the asset did not load: no UID, a failed lookup, a failed download (including the HTTP status), invalid JSON, or no profiles. The browser must be able to download the file, so check that the asset is publicly downloadable.
+
+> **Example — shared hero profile with a local override:** The asset `profiles.json` holds `{ "hero": { "name": "Hero", "desktop": "16:9", "mobile": "4:3" } }`. Inline App Configuration holds `"largeHero"` plus a `"hero"` with `"desktop": "2:1"`. The app uses the asset's `hero` (16:9) and the inline `largeHero`, because the asset wins on matching keys.
+
 Authors do not type a width, height, aspect, format, or quality. The profile locks aspect, format, and quality. Authors set the focal point. The entry stores `profile.id` (the key) plus `profile.settings`, because the website cannot read App Configuration. `name` is not saved. Editing a profile here updates that snapshot the next time an entry that uses it is opened. The field then shows **Unsaved changes** until the entry is saved. If a profile is removed entirely, an entry that already saved it keeps the old snapshot and shows a warning until the author picks another profile.
 
 # CUSTOM FIELD CONFIGS
@@ -396,6 +408,7 @@ Field **Config Parameter** unless the row says App Config. A field key replaces 
 | `bynderPortalUrl` | `string` | required | | Portal host. Field config overrides App Configuration. Example: `"acme.getbynder.com"` |
 | `maxDimension` (App Config) | `number` | `2000` | | Bynder’s limit on either side of a transformed image. The site chooses the widths, and delivery shrinks any step that would pass this. Example: `4000` |
 | `profiles` (App Config) | `object` | none | | Render profiles keyed by id. Optional `name` is the authoring label (`"Hero Large"`). The key is saved as `profile.id`. See [APP SETTINGS](#app-settings). |
+| `profilesAssetUid` (App Config) | `string` | none | | UID of a Contentstack JSON asset with shared profiles (same shape as `profiles`). Its profiles merge over `profiles`, and asset keys win. See [Shared profiles asset](#shared-profiles-asset). |
 | `profile` (field) | `string` or `{ listenTo, mapValToProfile, lockProfile? }` | none | | String locks this field to one profile (no dropdown). Object watches a top-level field UID (`listenTo`) and maps its values to profile keys (`mapValToProfile`) while keeping the dropdown open. `lockProfile: true` disables the dropdown while a mapped value is selected. Example: `"hero"` |
 | `fieldProfiles` (field) | `object` | none | | Profiles defined on this field, same shape as App Config `profiles`, including optional `name`. Offered with the App Config profiles unless `profiles` lists a smaller set. A matching key replaces the App Config profile on this field. Example: `{ "banner": { "name": "Banner", "desktop": "21:9", "mobile": "4:3" } }` |
 | `profiles` (field) | `string[]` or comma-separated `string` | every App Config profile and every `fieldProfiles` name | | Profiles this field allows, in dropdown order. Names may be App Config profiles or `fieldProfiles` keys. Ignored when `profile` names a real profile. Example: `["banner","hero"]` |

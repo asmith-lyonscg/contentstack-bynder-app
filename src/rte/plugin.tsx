@@ -2,6 +2,7 @@ import ContentstackAppSDK, { PluginBuilder } from "@contentstack/app-sdk";
 import type { IRteParam } from "@contentstack/app-sdk/dist/src/RTE/types";
 import type { AppInstallationConfig } from "../lib/types";
 import { RTE_ELEMENT_TYPE, splitRteAttrs } from "../lib/rteDisplay";
+import { withSharedProfiles } from "../lib/sharedProfiles";
 import bynderIconUrl from "../../assets/bynder_thumb.png";
 import { openAssetEditor } from "./AssetEditorModal";
 import { BynderRteNode } from "./BynderRteNode";
@@ -19,7 +20,9 @@ async function editorConfig(rte: IRteParam): Promise<{ appConfig: AppInstallatio
   } catch {
     appConfig = {};
   }
-  return { appConfig, fieldConfig: rte.getConfig() };
+  const shared = await withSharedProfiles(appConfig, rte.sdk.stack);
+  for (const issue of shared.issues) console.warn("[bynder-rte] shared profiles:", issue);
+  return { appConfig: shared.config, fieldConfig: rte.getConfig() };
 }
 
 function insertBynder(rte: IRteParam, attrs: Record<string, unknown>) {

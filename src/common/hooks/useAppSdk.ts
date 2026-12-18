@@ -10,3 +10,8 @@ export function useAppConfig() {
   const { appConfig } = useContext(MarketplaceAppContext);
   return appConfig;
 }
+
+export function useProfilesAssetIssues() {
+  const { profilesAssetIssues } = useContext(MarketplaceAppContext);
+  return profilesAssetIssues;
+}

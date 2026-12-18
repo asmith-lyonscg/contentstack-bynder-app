@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppSdk } from "../../common/hooks/useAppSdk";
 import { normalizeBynderPortalUrl } from "../../lib/fieldConfig";
 import { parseRenderProfiles } from "../../lib/profiles";
+import { loadSharedProfiles } from "../../lib/sharedProfiles";
 import { DEFAULT_MAX_DIMENSION, type AppInstallationConfig } from "../../lib/types";
 import "./AppConfig.css";
 
@@ -58,12 +59,21 @@ function readWidth(text: string, key: string): { value?: number; error?: string 
   return { value: n };
 }
 
+/** Result of the Validate button for the shared profiles asset. */
+interface AssetCheck {
+  state: "idle" | "checking" | "ok" | "error";
+  issues: string[];
+  keys: string[];
+}
+
 export default function AppConfig() {
   const sdk = useAppSdk();
   const location = sdk?.location.AppConfigWidget;
   const [portalUrl, setPortalUrl] = useState("");
   const [compactLanguage, setCompactLanguage] = useState("en_US");
   const [profilesDraft, setProfilesDraft] = useState("");
+  const [assetUidDraft, setAssetUidDraft] = useState("");
+  const [assetCheck, setAssetCheck] = useState<AssetCheck>({ state: "idle", issues: [], keys: [] });
   const [maxDimensionDraft, setMaxDimensionDraft] = useState(String(DEFAULT_MAX_DIMENSION));
   const [loading, setLoading] = useState(true);
   const loadedConfiguration = useRef<Record<string, unknown>>({});
@@ -89,6 +99,7 @@ export default function AppConfig() {
         setPortalUrl(config.bynderPortalUrl ?? "");
         setCompactLanguage(config.compactLanguage ?? "en_US");
         setProfilesDraft(profilesText(config.profiles));
+        setAssetUidDraft(typeof config.profilesAssetUid === "string" ? config.profilesAssetUid : "");
         setMaxDimensionDraft(widthText(config.maxDimension, DEFAULT_MAX_DIMENSION));
         setLoading(false);
       })
@@ -120,6 +131,9 @@ export default function AppConfig() {
     };
     if (profiles.value) configuration.profiles = profiles.value as AppInstallationConfig["profiles"];
     else delete configuration.profiles;
+    const nextAssetUid = assetUidDraft.trim();
+    if (nextAssetUid) configuration.profilesAssetUid = nextAssetUid;
+    else delete configuration.profilesAssetUid;
     stageQueue.current = stageQueue.current
       .then(() =>
         installation.setInstallationData({
@@ -136,7 +150,17 @@ export default function AppConfig() {
         installation.setValidity(false, { message: "Could not update the configuration. Try again." });
       });
     return undefined;
-  }, [compactLanguage, loading, location, maxDimension, portalUrl, profileError, profiles.value, widthError]);
+  }, [assetUidDraft, compactLanguage, loading, location, maxDimension, portalUrl, profileError, profiles.value, widthError]);
+
+  const checkAsset = async () => {
+    setAssetCheck({ state: "checking", issues: [], keys: [] });
+    const result = await loadSharedProfiles(sdk?.stack, assetUidDraft);
+    setAssetCheck({
+      state: result.issues.length || result.failed ? "error" : "ok",
+      issues: result.issues,
+      keys: Object.keys(result.profiles),
+    });
+  };
 
   if (!location) {
     return <p className="notice">This view only works as an App Configuration location.</p>;
@@ -226,6 +250,58 @@ export default function AppConfig() {
           {profiles.errors.map((error) => (
             <li key={error}>{error}</li>
           ))}
+        </ul>
+      ) : null}
+
+      <h3>Shared profiles asset</h3>
+      <p className="help">
+        Optional. Keep profiles in one Contentstack JSON asset and reuse them across apps. Its profiles merge over
+        the inline Render profiles above. If a key exists in both, the asset wins.
+      </p>
+      <ol className="help-steps">
+        <li>
+          In Contentstack, open <strong>Assets</strong> and upload a JSON file, such as <code>profiles.json</code>.
+        </li>
+        <li>
+          Put an object in the file, keyed by profile name, in the same shape as the Render profiles box. Example:{" "}
+          <code className="example">{JSON.stringify(EXAMPLE_PROFILES)}</code>
+        </li>
+        <li>
+          Open that asset and copy its <strong>UID</strong>. Paste it below, click <strong>Validate</strong>, then{" "}
+          <strong>Save</strong>.
+        </li>
+        <li>
+          To change the profiles, replace the file on the same asset so its UID stays the same. Then reload the entry.
+          Fields read the asset when the app loads.
+        </li>
+      </ol>
+      <label>
+        Profiles asset UID
+        <input
+          type="text"
+          value={assetUidDraft}
+          placeholder="blt..."
+          onChange={(event) => {
+            setAssetUidDraft(event.target.value);
+            setAssetCheck({ state: "idle", issues: [], keys: [] });
+          }}
+        />
+      </label>
+      <button type="button" onClick={() => void checkAsset()} disabled={!assetUidDraft.trim() || assetCheck.state === "checking"}>
+        Validate
+      </button>
+      {assetCheck.state === "checking" ? <span className="status">Checking…</span> : null}
+      {assetCheck.state === "ok" ? (
+        <p className="status ok" role="status">
+          Loaded {assetCheck.keys.length} profile{assetCheck.keys.length === 1 ? "" : "s"}: {assetCheck.keys.join(", ")}
+        </p>
+      ) : null}
+      {assetCheck.state === "error" ? (
+        <ul className="profiles-errors" role="alert">
+          {assetCheck.issues.map((issue) => (
+            <li key={issue}>{issue}</li>
+          ))}
+          {assetCheck.keys.length ? <li>Loaded profiles: {assetCheck.keys.join(", ")}</li> : null}
         </ul>
       ) : null}
 

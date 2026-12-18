@@ -4,7 +4,7 @@ import { bynderMediaUrl } from "../../lib/bynder/assetUi";
 import { CropFocalEditor } from "../../components/CropFocalEditor";
 import { InfoTooltip } from "../../components/InfoTooltip";
 import { TransformForm, transformFormHasFields } from "../../components/TransformForm";
-import { useAppConfig, useAppSdk } from "../../common/hooks/useAppSdk";
+import { useAppConfig, useAppSdk, useProfilesAssetIssues } from "../../common/hooks/useAppSdk";
 import { useFieldFrameHeight } from "../../common/hooks/useFieldFrameHeight";
 import {
   applyPickerSelection,
@@ -402,6 +402,7 @@ export interface EditorHost {
 export default function CustomField({ editorHost }: { editorHost?: EditorHost } = {}) {
   const sdk = useAppSdk();
   const contextConfig = useAppConfig();
+  const profilesAssetIssues = useProfilesAssetIssues();
   const appConfig = editorHost?.appConfig ?? contextConfig;
   const customField = editorHost ? undefined : sdk?.location.CustomField;
   const fieldConfig = editorHost ? editorHost.fieldConfig : readFieldConfig(customField);
@@ -2111,6 +2112,16 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
           <ul>
             {cropConfig.fieldProfileErrors.map((error) => (
               <li key={error}>{error}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {profilesAssetIssues.length ? (
+        <div className="notice-card warning compact" role="alert">
+          <strong>Shared render profiles could not be fully loaded.</strong>
+          <ul>
+            {profilesAssetIssues.map((issue) => (
+              <li key={issue}>{issue}</li>
             ))}
           </ul>
         </div>

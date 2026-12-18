@@ -71,6 +71,17 @@
   font-weight: 400;
 }
 
+.help-steps {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.help-steps li + li {
+  margin-top: 4px;
+}
+
 .status {
   margin-left: 10px;
   font-size: 13px;
