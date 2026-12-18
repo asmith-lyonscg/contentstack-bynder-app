@@ -200,7 +200,11 @@ Add one JSON custom field. A Group around it is optional.
 }
 ```
 
-`listenTo` names a top-level field UID in the same entry. `mapValToProfile` maps each Select value to a profile key from App Configuration or `fieldProfiles`. Unless `profiles` is set, the Render profile dropdown offers only the mapped profiles (plus `defaultProfile`). If `profiles` is also set, every mapped profile must be in `profiles`. Empty or unmapped values fall back to `defaultProfile` (or Original aspect ratio when omitted). Single-select string values are matched directly (multi-select arrays use their first item); the field reacts while the entry editor is open, and existing focal points carry over when the aspect ratio changes.
+`listenTo` names a top-level field UID in the same entry. `mapValToProfile` maps each Select value to a profile key from App Configuration or `fieldProfiles`. Unless `profiles` is set, the Render profile dropdown offers only the mapped profiles (plus `defaultProfile`). If `profiles` is also set, every mapped profile must be in `profiles`. Empty or unmapped values fall back to `defaultProfile` (or Original aspect ratio when omitted).
+
+Add `"lockProfile": true` to lock the dropdown while a mapped value is selected. The dropdown is disabled and shows the mapped profile. Choosing an unmapped value unlocks it, and the value's own mapping is re-applied. If an entry loads with a saved profile that conflicts with the lock, the field does not overwrite it. A red error explains the mismatch until the variant changes. `lockProfile` must be `true` or `false`.
+
+> **Scenario — Locking the crop to a variant:** Same Hero entry as above, with `"lockProfile": true`. Choosing **Large** locks the Bynder field to `largeHero` and disables the Render profile dropdown. Authors cannot change the crop without changing the variant first. Single-select string values are matched directly (multi-select arrays use their first item); the field reacts while the entry editor is open, and existing focal points carry over when the aspect ratio changes.
 
 **Hero banner: two app profiles, up to 3 assets**
 
@@ -392,7 +396,7 @@ Field **Config Parameter** unless the row says App Config. A field key replaces 
 | `bynderPortalUrl` | `string` | required | | Portal host. Field config overrides App Configuration. Example: `"acme.getbynder.com"` |
 | `maxDimension` (App Config) | `number` | `2000` | | Bynder’s limit on either side of a transformed image. The site chooses the widths, and delivery shrinks any step that would pass this. Example: `4000` |
 | `profiles` (App Config) | `object` | none | | Render profiles keyed by id. Optional `name` is the authoring label (`"Hero Large"`). The key is saved as `profile.id`. See [APP SETTINGS](#app-settings). |
-| `profile` (field) | `string` or `{ listenTo, mapValToProfile }` | none | | String locks this field to one profile (no dropdown). Object watches a top-level field UID (`listenTo`) and maps its values to profile keys (`mapValToProfile`) while keeping the dropdown open. Example: `"hero"` |
+| `profile` (field) | `string` or `{ listenTo, mapValToProfile, lockProfile? }` | none | | String locks this field to one profile (no dropdown). Object watches a top-level field UID (`listenTo`) and maps its values to profile keys (`mapValToProfile`) while keeping the dropdown open. `lockProfile: true` disables the dropdown while a mapped value is selected. Example: `"hero"` |
 | `fieldProfiles` (field) | `object` | none | | Profiles defined on this field, same shape as App Config `profiles`, including optional `name`. Offered with the App Config profiles unless `profiles` lists a smaller set. A matching key replaces the App Config profile on this field. Example: `{ "banner": { "name": "Banner", "desktop": "21:9", "mobile": "4:3" } }` |
 | `profiles` (field) | `string[]` or comma-separated `string` | every App Config profile and every `fieldProfiles` name | | Profiles this field allows, in dropdown order. Names may be App Config profiles or `fieldProfiles` keys. Ignored when `profile` names a real profile. Example: `["banner","hero"]` |
 | `defaultProfile` | `string` | none (original aspect ratio) | | Profile for new entries, and for entries whose saved profile this field no longer allows. Setting it makes a profile required. Ignored when `profile` is set. Example: `"hero"` |

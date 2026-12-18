@@ -261,6 +261,8 @@ export interface ImageEditorDefaults {
 export interface ProfileDriver {
   listenTo: string;
   mapValToProfile: Record<string, string>;
+  /** When true, a mapped variant value disables the Render profile dropdown. */
+  lockProfile?: boolean;
 }
 
 export interface CropFieldConfig {

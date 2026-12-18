@@ -910,6 +910,33 @@ describe("profile driven by another field", () => {
     expect(notInProfiles.fieldProfileErrors.some((e) => e.includes('not in "profiles"'))).toBe(true);
   });
 
+  it("parses lockProfile and rejects a non-boolean value", () => {
+    const locked = resolveCropConfig(
+      { profile: { listenTo: "hero_variant", mapValToProfile: { large: "largeHero" }, lockProfile: true } },
+      appConfig
+    );
+    expect(locked.profileDriver?.lockProfile).toBe(true);
+    expect(locked.fieldProfileErrors).toEqual([]);
+
+    const notBool = resolveCropConfig(
+      { profile: { listenTo: "hero_variant", mapValToProfile: { large: "largeHero" }, lockProfile: "yes" } },
+      appConfig
+    );
+    expect(notBool.fieldProfileErrors.some((e) => e.includes("profile.lockProfile"))).toBe(true);
+  });
+
+  it("locks only mapped values when lockProfile is set", async () => {
+    const { lockedDrivenProfile } = await import("./fieldConfig");
+    const crop = { allowedProfiles: ["largeHero", "splitLeftRight"] };
+    const locked = { listenTo: "hero_variant", mapValToProfile: { large: "largeHero", split: "splitLeftRight" }, lockProfile: true };
+    expect(lockedDrivenProfile(locked, "large", crop)).toBe("largeHero");
+    expect(lockedDrivenProfile(locked, "other", crop)).toBeUndefined();
+    expect(lockedDrivenProfile(locked, undefined, crop)).toBeUndefined();
+    const unlocked = { listenTo: "hero_variant", mapValToProfile: { large: "largeHero" } };
+    expect(lockedDrivenProfile(unlocked, "large", crop)).toBeUndefined();
+    expect(lockedDrivenProfile(undefined, "large", crop)).toBeUndefined();
+  });
+
   it("resolves mapped values, array values, and fallbacks via resolveDrivenProfile", async () => {
     const { resolveDrivenProfile } = await import("./fieldConfig");
     const driver = {

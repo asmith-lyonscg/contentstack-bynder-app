@@ -323,8 +323,15 @@ function parseProfileDriver(
       cleanMap[key] = target;
     }
   }
+  const lockRaw = record.lockProfile;
+  if (lockRaw !== undefined && typeof lockRaw !== "boolean") {
+    errors.push('profile.lockProfile must be true or false.');
+  }
   if (errors.length) return { errors };
-  return { driver: { listenTo, mapValToProfile: cleanMap }, errors: [] };
+  return {
+    driver: { listenTo, mapValToProfile: cleanMap, ...(lockRaw === true ? { lockProfile: true } : {}) },
+    errors: [],
+  };
 }
 
 /**

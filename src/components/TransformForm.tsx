@@ -18,6 +18,8 @@ interface TransformFormProps {
   /** Show the dropdown. A locked field config `"profile"` leaves this false. */
   showProfile?: boolean;
   profile?: string;
+  /** Disables the dropdown. Set when a variant field locks the profile. */
+  profileLocked?: boolean;
   onProfileChange?: (name: string) => void;
 }
 
@@ -56,6 +58,7 @@ export function TransformForm({
   profiles,
   showProfile = false,
   profile,
+  profileLocked = false,
   onProfileChange,
 }: TransformFormProps) {
   const operation = allowFit && value.operation === "fit" ? "fit" : "fill";
@@ -69,7 +72,7 @@ export function TransformForm({
       {showProfile && profiles && profiles.length > 0 && onProfileChange ? (
         <label className="field">
           <span>
-            Render profile
+            Render profile{profileLocked ? " (locked by variant)" : ""}
             <InfoTooltip>
               Sets the aspect ratio, file type, and quality for desktop and mobile. Applies to every asset in
               this field. The site chooses the pixel widths. Picking a ratio other than the one prescribed for
@@ -78,7 +81,11 @@ export function TransformForm({
               especially true for Customize.
             </InfoTooltip>
           </span>
-          <select value={profile ?? profiles[0].value} onChange={(event) => onProfileChange(event.target.value)}>
+          <select
+            value={profile ?? profiles[0].value}
+            disabled={profileLocked}
+            onChange={(event) => onProfileChange(event.target.value)}
+          >
             {profiles.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}

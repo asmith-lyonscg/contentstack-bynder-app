@@ -313,6 +313,22 @@ export function resolveDrivenProfile(
 }
 
 /**
+ * Profile the dropdown is locked to: only when `lockProfile` is set and the watched value maps to
+ * an allowed profile. Unmapped values stay editable.
+ */
+export function lockedDrivenProfile(
+  driver: ProfileDriver | undefined,
+  rawValue: unknown,
+  crop: Pick<CropFieldConfig, "allowedProfiles">
+): string | undefined {
+  if (!driver?.lockProfile) return undefined;
+  const key = normalizeDriverValue(rawValue);
+  if (key === undefined || !Object.prototype.hasOwnProperty.call(driver.mapValToProfile, key)) return undefined;
+  const mapped = driver.mapValToProfile[key];
+  return mapped && crop.allowedProfiles.includes(mapped) ? mapped : undefined;
+}
+
+/**
  * Point the config at the entry's profile. Undefined means the original aspect ratio. A name App
  * Config no longer defines keeps `snapshot` (the entry's saved `profileSettings`) so existing crops
  * keep their size.

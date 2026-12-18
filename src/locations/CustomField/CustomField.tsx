@@ -51,6 +51,7 @@ import {
   applyCropConfig,
   applyCropConfigToAssetCrop,
   liveSiblingRaw,
+  lockedDrivenProfile,
   normalizeDriverValue,
   readFieldConfig,
   readSiblingFieldData,
@@ -1616,6 +1617,7 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
   }, [customField]);
 
   const lastDriverValueRef = useRef<string | undefined>(undefined);
+  const [drivenKey, setDrivenKey] = useState<string | undefined>(undefined);
   const onProfileChangeRef = useRef(onProfileChange);
   onProfileChangeRef.current = onProfileChange;
   const fieldCropConfigRef = useRef(fieldCropConfig);
@@ -1647,6 +1649,7 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
       const nextKey = normalizeDriverValue(rawValue);
       if (nextKey === lastDriverValueRef.current) return;
       lastDriverValueRef.current = nextKey;
+      setDrivenKey(nextKey);
       const target = resolveDrivenProfile(driver, rawValue, fieldCropConfigRef.current);
       console.info(`[bynder-profile-driver] ${reason}: ${driver.listenTo} = ${JSON.stringify(nextKey)} -> profile`, target ?? "(original)");
       if ((target ?? undefined) !== (settingsRef.current.profile ?? undefined)) {
@@ -1656,6 +1659,7 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
 
     const initialRaw = readSiblingFieldData(entry, driver.listenTo);
     lastDriverValueRef.current = normalizeDriverValue(initialRaw);
+    setDrivenKey(lastDriverValueRef.current);
     console.info("[bynder-profile-driver] watching", driver.listenTo, "initial", lastDriverValueRef.current);
     if (!settingsRef.current.profile && lastDriverValueRef.current !== undefined) {
       const target = resolveDrivenProfile(driver, initialRaw, fieldCropConfigRef.current);
@@ -1845,6 +1849,8 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
   const hasDatUrl = Boolean(panel?.transformBaseUrl);
   const datActive = hasDatUrl;
   const profileOptions = profileSelectOptions(cropConfig, desktopMobileMode);
+  const lockedProfile = lockedDrivenProfile(cropConfig.profileDriver, drivenKey, cropConfig);
+  const profileLockMismatch = Boolean(lockedProfile && cropConfig.profile !== lockedProfile);
   const transformFields = {
     value: editorTransform,
     datEnabled: datActive,
@@ -1852,6 +1858,7 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
     profiles: profileOptions,
     showProfile: profileOptions.length > 0,
     profile: cropConfig.profile ?? "",
+    profileLocked: Boolean(lockedProfile),
   };
   const previewSrc = panel?.sourceUrl;
   const mobileAssetPreview =
@@ -2106,6 +2113,15 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
               <li key={error}>{error}</li>
             ))}
           </ul>
+        </div>
+      ) : null}
+      {profileLockMismatch ? (
+        <div className="notice-card error compact" role="alert">
+          <strong>Render profile does not match the variant.</strong>
+          <p>
+            This entry is saved with “{cropConfig.profile ? cropConfig.profile : "Original aspect ratio"}”, but the
+            variant locks it to “{lockedProfile}”. Change the variant to another value and back to apply it.
+          </p>
         </div>
       ) : null}
 
