@@ -16,6 +16,18 @@ const SIMPLE_FIELD = `{
   "profile": "tileImage"
 }`;
 
+const DRIVEN_PROFILE_FIELD = `{
+  "profile": {
+    "listenTo": "hero_variant",
+    "mapValToProfile": {
+      "full": "largeHero",
+      "split": "splitLeftRight",
+      "compact": "tileCard"
+    }
+  },
+  "defaultProfile": "largeHero"
+}`;
+
 const COMPLEX_FIELD = `{
   "type": ["image", "video"],
   "desktopMobileMode": true,
@@ -83,7 +95,7 @@ const COMPLEX_FIELD = `{
 
 const KEYS: { key: string; type: string; defaultValue: string }[] = [
   { key: "bynderPortalUrl", type: "string", defaultValue: "—" },
-  { key: "profile", type: "string", defaultValue: "—" },
+  { key: "profile", type: "string | object", defaultValue: "—" },
   { key: "fieldProfiles", type: "object", defaultValue: "—" },
   { key: "profiles", type: "string[]", defaultValue: "all" },
   { key: "defaultProfile", type: "string", defaultValue: "—" },
@@ -154,6 +166,7 @@ export default function ContentTypeSidebar() {
 
       <h3>Examples</h3>
       <Snippet title="Common" code={SIMPLE_FIELD} />
+      <Snippet title="Profile from Select field" code={DRIVEN_PROFILE_FIELD} />
       <Snippet title="More options" code={COMPLEX_FIELD} />
 
       <h3>Keys</h3>

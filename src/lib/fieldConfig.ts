@@ -11,6 +11,7 @@ import type {
   ImageEditorDefaults,
   OriginalAssetSize,
   ParsedBynderAsset,
+  ProfileDriver,
   ProfileSettings,
   SavedBynderAsset,
   TransformSettings,
@@ -255,10 +256,8 @@ export function resolveImageEditorDefaults(
 export function resolveCropConfig(fieldConfig: unknown, appConfig: unknown): CropFieldConfig {
   const desktopMobileMode =
     pickBool(fieldConfig, "desktopMobileMode") ?? pickBool(appConfig, "desktopMobileMode") ?? true;
-  const { profiles, allowed, defaultProfile, allowOriginal, profileLocked, fieldProfileErrors } = resolveProfiles(
-    fieldConfig,
-    appConfig
-  );
+  const { profiles, allowed, defaultProfile, allowOriginal, profileLocked, profileDriver, fieldProfileErrors } =
+    resolveProfiles(fieldConfig, appConfig);
   const maxDimension = resolveMaxDimension(appConfig);
   // `defaults.operation: "fit"` turns Fit on so a Fit default is not silently coerced to Fill.
   const allowFit =
@@ -271,6 +270,7 @@ export function resolveCropConfig(fieldConfig: unknown, appConfig: unknown): Cro
     defaultProfile,
     allowOriginal,
     profileLocked,
+    ...(profileDriver ? { profileDriver } : {}),
     maxDimension,
     profile: defaultProfile,
     active: defaultProfile
@@ -282,6 +282,34 @@ export function resolveCropConfig(fieldConfig: unknown, appConfig: unknown): Cro
     fieldProfileErrors,
     desktopMobileMode,
   };
+}
+
+/** Normalize a watched entry field value (string, number, or multi-select array's first item). */
+export function normalizeDriverValue(rawValue: unknown): string | undefined {
+  const item = Array.isArray(rawValue) ? rawValue[0] : rawValue;
+  if (typeof item === "string") {
+    const trimmed = item.trim();
+    return trimmed || undefined;
+  }
+  if (typeof item === "number" && Number.isFinite(item)) return String(item);
+  return undefined;
+}
+
+/**
+ * Resolve the profile name for a watched field value via `mapValToProfile`.
+ * Unmapped or empty values fall back to `defaultProfile` (or `undefined` for Original aspect ratio).
+ */
+export function resolveDrivenProfile(
+  driver: ProfileDriver,
+  rawValue: unknown,
+  crop: Pick<CropFieldConfig, "allowedProfiles" | "defaultProfile">
+): string | undefined {
+  const key = normalizeDriverValue(rawValue);
+  if (key !== undefined && Object.prototype.hasOwnProperty.call(driver.mapValToProfile, key)) {
+    const mapped = driver.mapValToProfile[key];
+    if (mapped && crop.allowedProfiles.includes(mapped)) return mapped;
+  }
+  return crop.defaultProfile;
 }
 
 /**

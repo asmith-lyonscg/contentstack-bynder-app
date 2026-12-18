@@ -257,6 +257,12 @@ export interface ImageEditorDefaults {
   focalPoint: FocalPoint;
 }
 
+/** Field Config Parameter `"profile": { listenTo, mapValToProfile }`. */
+export interface ProfileDriver {
+  listenTo: string;
+  mapValToProfile: Record<string, string>;
+}
+
 export interface CropFieldConfig {
   /** Profiles this field can use: App Config, plus any `fieldProfiles` on the field. */
   profiles: Record<string, RenderProfile>;
@@ -268,6 +274,8 @@ export interface CropFieldConfig {
   allowOriginal: boolean;
   /** Field Config Parameter `"profile"` names one profile. The dropdown stays hidden. */
   profileLocked: boolean;
+  /** Field Config Parameter `"profile"` object: watches another top-level entry field. */
+  profileDriver?: ProfileDriver;
   /** Bynder limit on either side of a transformed image. Default 2000. */
   maxDimension: number;
   /** Profile the editor is applying right now. Undefined: original aspect ratio. */

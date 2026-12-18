@@ -6,6 +6,7 @@ import {
   type CropFieldConfig,
   type DatFormat,
   type OriginalAssetSize,
+  type ProfileDriver,
   type ProfileSettings,
   type RenderProfile,
   type SavedBynderAsset,
@@ -271,18 +272,68 @@ export interface ResolvedProfiles {
   allowed: string[];
   defaultProfile?: string;
   allowOriginal: boolean;
-  /** True only when the field Config Parameter sets `"profile"`. Authors get no dropdown. */
+  /** True only when the field Config Parameter sets `"profile"` to a string. Authors get no dropdown. */
   profileLocked: boolean;
-  /** Problems in the field Config Parameter `fieldProfiles` object. Valid profiles are still kept. */
+  /** Set when `"profile"` is `{ listenTo, mapValToProfile }`. Dropdown stays open. */
+  profileDriver?: ProfileDriver;
+  /** Problems in `fieldProfiles` or a `"profile"` driver object. Valid profiles are still kept. */
   fieldProfileErrors: string[];
+}
+
+function parseProfileDriver(
+  raw: unknown,
+  allNames: readonly string[],
+  allowed: readonly string[],
+  hasProfilesFilter: boolean
+): { driver?: ProfileDriver; errors: string[] } {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return {
+      errors: ['profile must be a profile name string or an object with "listenTo" and "mapValToProfile".'],
+    };
+  }
+  const record = raw as Record<string, unknown>;
+  const errors: string[] = [];
+  const listenTo = typeof record.listenTo === "string" ? record.listenTo.trim() : "";
+  if (!listenTo) {
+    errors.push('profile.listenTo must be a non-empty field UID string.');
+  }
+  const rawMap = record.mapValToProfile;
+  const cleanMap: Record<string, string> = {};
+  if (!rawMap || typeof rawMap !== "object" || Array.isArray(rawMap)) {
+    errors.push('profile.mapValToProfile must be a non-empty object mapping field values to profile names.');
+  } else {
+    const entries = Object.entries(rawMap as Record<string, unknown>);
+    if (!entries.length) {
+      errors.push('profile.mapValToProfile must be a non-empty object mapping field values to profile names.');
+    }
+    for (const [key, value] of entries) {
+      const target = typeof value === "string" ? value.trim() : "";
+      if (!target) {
+        errors.push(`profile.mapValToProfile["${key}"] must be a profile name string.`);
+        continue;
+      }
+      if (!allNames.includes(target)) {
+        errors.push(`profile.mapValToProfile["${key}"] references unknown profile "${target}".`);
+        continue;
+      }
+      if (hasProfilesFilter && !allowed.includes(target)) {
+        errors.push(`profile.mapValToProfile["${key}"] references profile "${target}", which is not in "profiles".`);
+        continue;
+      }
+      cleanMap[key] = target;
+    }
+  }
+  if (errors.length) return { errors };
+  return { driver: { listenTo, mapValToProfile: cleanMap }, errors: [] };
 }
 
 /**
  * App Config defines `profiles`. A field may add its own with `fieldProfiles` (same object shape;
  * a matching name replaces the App Config profile for this field only). `"profile": "hero"` locks
- * one profile and hides the dropdown. `"profiles": ["hero", …]` narrows the dropdown. Without that
- * list, every App Config profile and every field profile is offered. Without a lock or a default,
- * entries start at the asset's original aspect ratio, and authors may keep it.
+ * one profile and hides the dropdown. `"profile": { listenTo, mapValToProfile }` watches another
+ * top-level field while keeping the dropdown open. `"profiles": ["hero", …]` narrows the dropdown.
+ * Without that list, every App Config profile and every field profile is offered. Without a lock
+ * or a default, entries start at the asset's original aspect ratio, and authors may keep it.
  */
 export function resolveProfiles(fieldConfig: unknown, appConfig: unknown): ResolvedProfiles {
   const appProfiles = parseRenderProfiles(pickRaw(appConfig, "profiles")).profiles;
@@ -290,8 +341,8 @@ export function resolveProfiles(fieldConfig: unknown, appConfig: unknown): Resol
   const profiles = { ...appProfiles, ...fieldParsed.profiles };
   const fieldNames = Object.keys(fieldParsed.profiles);
   const names = [...fieldNames, ...Object.keys(appProfiles).filter((name) => !fieldNames.includes(name))];
-  const locked = pickRaw(fieldConfig, "profile");
-  const lockedName = typeof locked === "string" ? locked.trim() : "";
+  const rawProfile = pickRaw(fieldConfig, "profile");
+  const lockedName = typeof rawProfile === "string" ? rawProfile.trim() : "";
   if (lockedName && names.includes(lockedName)) {
     return {
       profiles,
@@ -306,6 +357,10 @@ export function resolveProfiles(fieldConfig: unknown, appConfig: unknown): Resol
   const allowed = requested
     ? requested.filter((name, index) => names.includes(name) && requested.indexOf(name) === index)
     : names;
+  const driverParsed =
+    rawProfile !== undefined && typeof rawProfile !== "string"
+      ? parseProfileDriver(rawProfile, names, allowed, Boolean(requested))
+      : undefined;
   const wanted = pickRaw(fieldConfig, "defaultProfile");
   const defaultProfile =
     typeof wanted === "string" && allowed.includes(wanted.trim()) ? wanted.trim() : undefined;
@@ -315,7 +370,8 @@ export function resolveProfiles(fieldConfig: unknown, appConfig: unknown): Resol
     defaultProfile,
     allowOriginal: !defaultProfile,
     profileLocked: false,
-    fieldProfileErrors: fieldParsed.errors,
+    ...(driverParsed?.driver ? { profileDriver: driverParsed.driver } : {}),
+    fieldProfileErrors: [...fieldParsed.errors, ...(driverParsed?.errors ?? [])],
   };
 }
 

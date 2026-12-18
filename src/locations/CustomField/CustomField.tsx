@@ -50,10 +50,14 @@ import {
 import {
   applyCropConfig,
   applyCropConfigToAssetCrop,
+  liveSiblingRaw,
+  normalizeDriverValue,
   readFieldConfig,
+  readSiblingFieldData,
   resolveAdditionalFields,
   resolveCompactViewConfig,
   resolveCropConfig,
+  resolveDrivenProfile,
   resolveVideoDefaults,
   seedAssetCrop,
   withActiveProfile,
@@ -1610,6 +1614,46 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
     const entry = customField?.entry as { onSave?: (callback: () => void) => void } | undefined;
     entry?.onSave?.(() => setChangedOnLoad(false));
   }, [customField]);
+
+  const lastDriverValueRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const driver = fieldCropConfig.profileDriver;
+    if (!driver || !assetReady || editorHostRef.current || !customField) return;
+    const entry = customField.entry as
+      | {
+          getField?: (uid: string) => { getData: () => unknown };
+          onChange?: (callback: (data: unknown) => void) => void;
+        }
+      | undefined;
+    if (!entry) return;
+
+    const initialRaw = readSiblingFieldData(entry, driver.listenTo);
+    const initialKey = normalizeDriverValue(initialRaw);
+    lastDriverValueRef.current = initialKey;
+    if (!settingsRef.current.profile && initialKey !== undefined) {
+      const target = resolveDrivenProfile(driver, initialRaw, fieldCropConfig);
+      if (target && target !== settingsRef.current.profile) {
+        onProfileChange(target);
+      }
+    }
+
+    let active = true;
+    entry.onChange?.((data: unknown) => {
+      if (!active) return;
+      const live = liveSiblingRaw(driver.listenTo, data);
+      if (!live.present) return;
+      const nextKey = normalizeDriverValue(live.value);
+      if (nextKey === lastDriverValueRef.current) return;
+      lastDriverValueRef.current = nextKey;
+      const target = resolveDrivenProfile(driver, live.value, fieldCropConfig);
+      if ((target ?? undefined) !== (settingsRef.current.profile ?? undefined)) {
+        onProfileChange(target ?? "");
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [assetReady, customField, fieldCropConfig, onProfileChange]);
 
   const minAssets = compact.minLimit ?? 0;
   const assetCount = settings.assets?.length ?? 0;

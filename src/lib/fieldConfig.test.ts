@@ -838,3 +838,84 @@ describe("resolveAdditionalFields", () => {
     expect(resolveAdditionalFields({ additionalFields: { property: "uniqueId" } }, {}).error).toMatch(/must be an array/);
   });
 });
+
+describe("profile driven by another field", () => {
+  const appConfig = {
+    profiles: {
+      largeHero: { name: "Large Hero", desktop: "16:9", mobile: "4:3" },
+      splitLeftRight: { name: "Split", desktop: "4:3", mobile: "1:1" },
+      tileCard: { name: "Tile Card", desktop: "3:2", mobile: "3:2" },
+    },
+  };
+
+  it("parses profile as { listenTo, mapValToProfile } without locking the dropdown", () => {
+    const crop = resolveCropConfig(
+      {
+        profile: {
+          listenTo: "hero_variant",
+          mapValToProfile: { full: "largeHero", split: "splitLeftRight", compact: "tileCard" },
+        },
+        defaultProfile: "largeHero",
+      },
+      appConfig
+    );
+    expect(crop.profileLocked).toBe(false);
+    expect(crop.defaultProfile).toBe("largeHero");
+    expect(crop.fieldProfileErrors).toEqual([]);
+    expect(crop.profileDriver).toEqual({
+      listenTo: "hero_variant",
+      mapValToProfile: { full: "largeHero", split: "splitLeftRight", compact: "tileCard" },
+    });
+  });
+
+  it("reports config errors for invalid profile driver objects", () => {
+    const missingListen = resolveCropConfig(
+      { profile: { mapValToProfile: { full: "largeHero" } } },
+      appConfig
+    );
+    expect(missingListen.profileDriver).toBeUndefined();
+    expect(missingListen.fieldProfileErrors.some((e) => e.includes("profile.listenTo"))).toBe(true);
+
+    const emptyMap = resolveCropConfig(
+      { profile: { listenTo: "hero_variant", mapValToProfile: {} } },
+      appConfig
+    );
+    expect(emptyMap.profileDriver).toBeUndefined();
+    expect(emptyMap.fieldProfileErrors.some((e) => e.includes("profile.mapValToProfile"))).toBe(true);
+
+    const unknownTarget = resolveCropConfig(
+      { profile: { listenTo: "hero_variant", mapValToProfile: { full: "missingProfile" } } },
+      appConfig
+    );
+    expect(unknownTarget.profileDriver).toBeUndefined();
+    expect(unknownTarget.fieldProfileErrors.some((e) => e.includes('unknown profile "missingProfile"'))).toBe(true);
+
+    const notInProfiles = resolveCropConfig(
+      {
+        profiles: ["largeHero"],
+        profile: { listenTo: "hero_variant", mapValToProfile: { full: "largeHero", split: "splitLeftRight" } },
+      },
+      appConfig
+    );
+    expect(notInProfiles.profileDriver).toBeUndefined();
+    expect(notInProfiles.fieldProfileErrors.some((e) => e.includes('not in "profiles"'))).toBe(true);
+  });
+
+  it("resolves mapped values, array values, and fallbacks via resolveDrivenProfile", async () => {
+    const { resolveDrivenProfile } = await import("./fieldConfig");
+    const driver = {
+      listenTo: "hero_variant",
+      mapValToProfile: { full: "largeHero", split: "splitLeftRight" },
+    };
+    const withDefault = { allowedProfiles: ["largeHero", "splitLeftRight"], defaultProfile: "largeHero" };
+    const noDefault = { allowedProfiles: ["largeHero", "splitLeftRight"], defaultProfile: undefined };
+
+    expect(resolveDrivenProfile(driver, "split", withDefault)).toBe("splitLeftRight");
+    expect(resolveDrivenProfile(driver, "  full  ", withDefault)).toBe("largeHero");
+    expect(resolveDrivenProfile(driver, ["split", "full"], withDefault)).toBe("splitLeftRight");
+    expect(resolveDrivenProfile(driver, "other", withDefault)).toBe("largeHero");
+    expect(resolveDrivenProfile(driver, "", withDefault)).toBe("largeHero");
+    expect(resolveDrivenProfile(driver, "other", noDefault)).toBeUndefined();
+    expect(resolveDrivenProfile(driver, undefined, noDefault)).toBeUndefined();
+  });
+});

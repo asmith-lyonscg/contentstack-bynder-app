@@ -171,6 +171,8 @@ Add one JSON custom field. A Group around it is optional.
 
 **A common image field.** Up to four images. The dropdown starts on the profile whose key is `tileImage`. If that profile sets `"name": "Tile Image"`, that is the label authors see.
 
+> **Scenario — Choosing from a curated list of profiles:** A flexible promo card can render as either a square tile or a wide banner depending on the campaign, and there is no separate layout field on the entry. Limiting `profiles` to `["tileImage", "heroLarge"]` gives authors only the two crops that component supports—so they cannot accidentally pick an unrelated profile—while `defaultProfile` sets the sensible starting choice.
+
 ```json
 {
   "type": ["image"],
@@ -179,6 +181,26 @@ Add one JSON custom field. A Group around it is optional.
   "defaultProfile": "tileImage"
 }
 ```
+
+**Profile driven by another entry field.** Watch a top-level Select field and switch the active profile whenever its value changes.
+
+> **Scenario — Syncing the crop to a layout variant:** A Hero entry has a **Hero Variant** Select (`full`, `split`, `compact`) that controls the page layout, text placement, and image aspect ratio. Pointing `profile.listenTo` at `hero_variant` with `mapValToProfile` automatically switches the Bynder field to the matching crop (`largeHero`, `splitLeftRight`, or `tileCard`) whenever an author changes the variant. The Render profile dropdown stays available if an author needs a one-off override, and the next variant change re-applies the mapped profile.
+
+```json
+{
+  "profile": {
+    "listenTo": "hero_variant",
+    "mapValToProfile": {
+      "full": "largeHero",
+      "split": "splitLeftRight",
+      "compact": "tileCard"
+    }
+  },
+  "defaultProfile": "largeHero"
+}
+```
+
+`listenTo` names a top-level field UID in the same entry. `mapValToProfile` maps each Select value to a profile key from App Configuration or `fieldProfiles`. If `profiles` is also set, every mapped profile must be in `profiles`. Empty or unmapped values fall back to `defaultProfile` (or Original aspect ratio when omitted). Single-select string values are matched directly (multi-select arrays use their first item); the field reacts while the entry editor is open, and existing focal points carry over when the aspect ratio changes.
 
 **Hero banner: two app profiles, up to 3 assets**
 
@@ -260,6 +282,8 @@ Author values save on each asset under `additional`.
 - **`unique`**: values must differ across assets in the field (blank values are ignored for uniqueness). Choosing an enum value that another asset already has swaps the two values. When an enum is both `required` and `unique`, the first new asset seeds `isDefault` when set, and later assets seed the next unused option in config order.
 
 **Minimum and maximum asset count**
+
+> **Scenario — Enforcing an exact or minimum set of images:** A collection search card requires two images—one for the Kitchen tile and one for the Bathroom tile—or a comparison carousel breaks with fewer than two slides. Setting `minNumberOfAssets` alongside `maxNumberOfAssets` (for example `2` and `2`, or `2` and `4`) prevents authors from saving an entry with too few assets while still capping the upper bound.
 
 ```json
 {
@@ -368,7 +392,7 @@ Field **Config Parameter** unless the row says App Config. A field key replaces 
 | `bynderPortalUrl` | `string` | required | | Portal host. Field config overrides App Configuration. Example: `"acme.getbynder.com"` |
 | `maxDimension` (App Config) | `number` | `2000` | | Bynder’s limit on either side of a transformed image. The site chooses the widths, and delivery shrinks any step that would pass this. Example: `4000` |
 | `profiles` (App Config) | `object` | none | | Render profiles keyed by id. Optional `name` is the authoring label (`"Hero Large"`). The key is saved as `profile.id`. See [APP SETTINGS](#app-settings). |
-| `profile` (field) | `string` | none | | Lock this field to one profile. No dropdown. Example: `"hero"` |
+| `profile` (field) | `string` or `{ listenTo, mapValToProfile }` | none | | String locks this field to one profile (no dropdown). Object watches a top-level field UID (`listenTo`) and maps its values to profile keys (`mapValToProfile`) while keeping the dropdown open. Example: `"hero"` |
 | `fieldProfiles` (field) | `object` | none | | Profiles defined on this field, same shape as App Config `profiles`, including optional `name`. Offered with the App Config profiles unless `profiles` lists a smaller set. A matching key replaces the App Config profile on this field. Example: `{ "banner": { "name": "Banner", "desktop": "21:9", "mobile": "4:3" } }` |
 | `profiles` (field) | `string[]` or comma-separated `string` | every App Config profile and every `fieldProfiles` name | | Profiles this field allows, in dropdown order. Names may be App Config profiles or `fieldProfiles` keys. Ignored when `profile` names a real profile. Example: `["banner","hero"]` |
 | `defaultProfile` | `string` | none (original aspect ratio) | | Profile for new entries, and for entries whose saved profile this field no longer allows. Setting it makes a profile required. Ignored when `profile` is set. Example: `"hero"` |
