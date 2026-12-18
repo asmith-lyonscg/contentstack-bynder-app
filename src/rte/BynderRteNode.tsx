@@ -97,8 +97,13 @@ export function BynderRteNode({
   useEffect(() => () => dragCleanup.current?.(), []);
   const preview = rtePreviewUrl(split.payload, previewViewport);
   const alignment = display.alignment ?? "left";
+  const fullWidth = display.fullWidth === true;
+  const boxStyle = fullWidth
+    ? { width: "100%", aspectRatio: String(aspect) }
+    : { width: shownWidth, aspectRatio: `${shownWidth} / ${shownHeight}` };
   const className = [
     "bynder-rte-node",
+    fullWidth ? "is-full-width" : "",
     display.inline ? "is-inline" : "",
     alignment === "center" ? "is-center" : "",
     alignment === "right" ? "is-right" : "",
@@ -199,24 +204,28 @@ export function BynderRteNode({
   return (
     <span {...slateAttributes} className={[slateClass, className].filter(Boolean).join(" ")}>
       <span contentEditable={false}>
-      <span className="bynder-rte-box" style={{ width: shownWidth, aspectRatio: `${shownWidth} / ${shownHeight}` }}>
+      <span className="bynder-rte-box" style={boxStyle}>
         <span className="bynder-rte-frame">
           {preview ? <img src={preview} alt={assetAlt(split.payload)} /> : null}
         </span>
-        <button
-          type="button"
-          className="bynder-rte-handle is-east"
-          aria-label="Drag the right edge to scale"
-          title="Drag the right edge to scale"
-          onPointerDown={(event) => scale(event, "x")}
-        />
-        <button
-          type="button"
-          className="bynder-rte-handle is-south"
-          aria-label="Drag the bottom edge to scale"
-          title="Drag the bottom edge to scale"
-          onPointerDown={(event) => scale(event, "y")}
-        />
+        {fullWidth ? null : (
+          <>
+            <button
+              type="button"
+              className="bynder-rte-handle is-east"
+              aria-label="Drag the right edge to scale"
+              title="Drag the right edge to scale"
+              onPointerDown={(event) => scale(event, "x")}
+            />
+            <button
+              type="button"
+              className="bynder-rte-handle is-south"
+              aria-label="Drag the bottom edge to scale"
+              title="Drag the bottom edge to scale"
+              onPointerDown={(event) => scale(event, "y")}
+            />
+          </>
+        )}
         <span className="bynder-rte-toolbar">
           <button
             type="button"

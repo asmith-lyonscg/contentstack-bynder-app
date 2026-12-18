@@ -214,3 +214,33 @@ describe("desktop and mobile display", () => {
     expect(displayAspect(split, "mobile")).toBeCloseTo(1080 / 1920);
   });
 });
+
+describe("full-width display", () => {
+  it("keeps caption and link but drops size, placement, and mobile overrides", () => {
+    const full = normalizeRteDisplay({
+      fullWidth: true,
+      width: 276,
+      height: 155,
+      alignment: "floatLeft",
+      inline: true,
+      caption: " Faucet ",
+      link: "https://www.deltafaucet.com",
+      linkNewTab: true,
+      mobile: { width: 200, alignment: "right", inline: false },
+    });
+    expect(full).toEqual({
+      fullWidth: true,
+      caption: "Faucet",
+      link: "https://www.deltafaucet.com",
+      linkNewTab: true,
+    });
+    expect(scaleIsCustom(full, "desktop")).toBe(false);
+  });
+
+  it("round-trips through attrs and is omitted when false", () => {
+    const attrs = joinRteAttrs(imagePayload, { fullWidth: true, width: 300 });
+    expect(attrs.display).toEqual({ fullWidth: true });
+    expect(splitRteAttrs(attrs).display).toEqual({ fullWidth: true });
+    expect(normalizeRteDisplay({ fullWidth: false, width: 300 })).toEqual({ width: 300 });
+  });
+});

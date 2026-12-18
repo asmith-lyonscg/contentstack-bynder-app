@@ -28,6 +28,8 @@ export interface RteDisplay {
   link?: string;
   linkNewTab?: boolean;
   inline?: boolean;
+  /** Fills the rich text width on desktop and mobile. No pixel size, alignment, or inline. */
+  fullWidth?: boolean;
   mobile?: RteMobileDisplay;
 }
 
@@ -49,8 +51,18 @@ export function isFloatAlignment(alignment?: RteAlignment): boolean {
   return alignment === "floatLeft" || alignment === "floatRight";
 }
 
-/** Drop empty presentation fields. Floats force inline. Clearing inline clears a float. */
+/**
+ * Drop empty presentation fields. Floats force inline. Clearing inline clears a float.
+ * Full width keeps only the caption and link, because size and placement no longer apply.
+ */
 export function normalizeRteDisplay(display: RteDisplay): RteDisplay {
+  if (display.fullWidth === true) {
+    const full: RteDisplay = { fullWidth: true };
+    if (display.caption?.trim()) full.caption = display.caption.trim();
+    if (display.link?.trim()) full.link = display.link.trim();
+    if (display.linkNewTab) full.linkNewTab = true;
+    return full;
+  }
   const next: RteDisplay = {};
   const width = positive(display.width);
   const height = positive(display.height);
@@ -100,6 +112,7 @@ export function parseRteDisplay(value: unknown): RteDisplay {
     link: typeof record.link === "string" ? record.link : undefined,
     linkNewTab: record.linkNewTab === true,
     inline: record.inline === true,
+    fullWidth: record.fullWidth === true,
     mobile: asMobile(record.mobile),
   });
 }

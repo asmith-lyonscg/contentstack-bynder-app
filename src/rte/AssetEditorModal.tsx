@@ -140,10 +140,19 @@ function AssetEditorModal({
               />
             </label>
             )}
+            <label className="bynder-rte-check">
+              <input
+                type="checkbox"
+                checked={display.fullWidth === true}
+                onChange={(event) => setDisplay((current) => ({ ...current, fullWidth: event.target.checked }))}
+              />
+              Full-Width?
+            </label>
             <label>
               Alignment
               <span className="bynder-rte-viewport">{editorViewport === "mobile" ? "Mobile" : "Desktop"}</span>
               <select
+                disabled={display.fullWidth === true}
                 value={placement.alignment ?? "left"}
                 onChange={(event) => {
                   const alignment = event.target.value as RteAlignment;
@@ -179,7 +188,8 @@ function AssetEditorModal({
             <label className="bynder-rte-check">
               <input
                 type="checkbox"
-                checked={placement.inline === true || isFloatAlignment(placement.alignment)}
+                disabled={display.fullWidth === true}
+                checked={display.fullWidth !== true && (placement.inline === true || isFloatAlignment(placement.alignment))}
                 onChange={(event) => {
                   if (!event.target.checked && isFloatAlignment(placement.alignment)) {
                     patchPlacement({ inline: false, alignment: "left" });
