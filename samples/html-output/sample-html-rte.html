@@ -11,8 +11,9 @@
   mobile scale is display.mobile.width and display.mobile.height. A separate
   alignment and inline are display.mobile.alignment and display.mobile.inline.
   Turning off "Use a different asset for mobile" removes that alignment and inline.
-  display.fullWidth true (not used here) replaces width, height, alignment,
-  inline, and display.mobile. Render the wrapper at width:100% with no float,
+  display.fullWidth (desktop, default false) and display.mobile.fullWidth
+  (mobile, default true) replace width, height, alignment, and inline for
+  that viewport. Render a full-width viewport at width:100% with no float,
   the img at width:100%;height:auto, and sizes="100vw" or the column width.
 -->
 <a href="https://www.deltafaucet.com" target="_blank" rel="noopener noreferrer" style="float:left;width:276px;margin:0 16px 8px 0">

@@ -6,7 +6,9 @@ import type { AppInstallationConfig } from "../lib/types";
 import {
   RTE_ALIGNMENTS,
   assetAlt,
+  editDisplayFullWidth,
   editDisplayPlacement,
+  fullWidthFor,
   isFloatAlignment,
   joinRteAttrs,
   payloadWithAlt,
@@ -88,6 +90,7 @@ function AssetEditorModal({
   const [display, setDisplay] = useState<RteDisplay>(initialDisplay ?? {});
   const [editorViewport, setEditorViewport] = useState<ViewportKind>("desktop");
   const placement = placementFor(display, editorViewport);
+  const fullWidth = fullWidthFor(display, editorViewport);
   const patchPlacement = (patch: { alignment?: RteAlignment; inline?: boolean }) =>
     setDisplay((current) => editDisplayPlacement(current, editorViewport, patch));
   return (
@@ -143,16 +146,19 @@ function AssetEditorModal({
             <label className="bynder-rte-check">
               <input
                 type="checkbox"
-                checked={display.fullWidth === true}
-                onChange={(event) => setDisplay((current) => ({ ...current, fullWidth: event.target.checked }))}
+                checked={fullWidth}
+                onChange={(event) =>
+                  setDisplay((current) => editDisplayFullWidth(current, editorViewport, event.target.checked))
+                }
               />
               Full-Width?
+              <span className="bynder-rte-viewport">{editorViewport === "mobile" ? "Mobile" : "Desktop"}</span>
             </label>
             <label>
               Alignment
               <span className="bynder-rte-viewport">{editorViewport === "mobile" ? "Mobile" : "Desktop"}</span>
               <select
-                disabled={display.fullWidth === true}
+                disabled={fullWidth}
                 value={placement.alignment ?? "left"}
                 onChange={(event) => {
                   const alignment = event.target.value as RteAlignment;
@@ -188,8 +194,8 @@ function AssetEditorModal({
             <label className="bynder-rte-check">
               <input
                 type="checkbox"
-                disabled={display.fullWidth === true}
-                checked={display.fullWidth !== true && (placement.inline === true || isFloatAlignment(placement.alignment))}
+                disabled={fullWidth}
+                checked={!fullWidth && (placement.inline === true || isFloatAlignment(placement.alignment))}
                 onChange={(event) => {
                   if (!event.target.checked && isFloatAlignment(placement.alignment)) {
                     patchPlacement({ inline: false, alignment: "left" });

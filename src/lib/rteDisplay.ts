@@ -12,12 +12,13 @@ export const RTE_ALIGNMENTS = ["left", "center", "right", "floatLeft", "floatRig
 
 export type RteAlignment = (typeof RTE_ALIGNMENTS)[number];
 
-/** Mobile overrides. A missing key still follows desktop. */
+/** Mobile overrides. A missing key still follows desktop, except `fullWidth` which defaults to true. */
 export interface RteMobileDisplay {
   width?: number;
   height?: number;
   alignment?: RteAlignment;
   inline?: boolean;
+  fullWidth?: boolean;
 }
 
 export interface RteDisplay {
@@ -28,7 +29,7 @@ export interface RteDisplay {
   link?: string;
   linkNewTab?: boolean;
   inline?: boolean;
-  /** Fills the rich text width on desktop and mobile. No pixel size, alignment, or inline. */
+  /** Fills the rich text width on desktop. Drops desktop size, alignment, and inline. */
   fullWidth?: boolean;
   mobile?: RteMobileDisplay;
 }
@@ -53,32 +54,29 @@ export function isFloatAlignment(alignment?: RteAlignment): boolean {
 
 /**
  * Drop empty presentation fields. Floats force inline. Clearing inline clears a float.
- * Full width keeps only the caption and link, because size and placement no longer apply.
+ * Full width drops size and placement for that viewport only; desktop and mobile are independent.
  */
 export function normalizeRteDisplay(display: RteDisplay): RteDisplay {
-  if (display.fullWidth === true) {
-    const full: RteDisplay = { fullWidth: true };
-    if (display.caption?.trim()) full.caption = display.caption.trim();
-    if (display.link?.trim()) full.link = display.link.trim();
-    if (display.linkNewTab) full.linkNewTab = true;
-    return full;
-  }
   const next: RteDisplay = {};
-  const width = positive(display.width);
-  const height = positive(display.height);
-  if (width) next.width = width;
-  if (height) next.height = height;
-  let alignment = asAlignment(display.alignment);
-  let inline = display.inline === true || isFloatAlignment(alignment);
-  if (display.inline === false) {
-    inline = false;
-    if (isFloatAlignment(alignment)) alignment = "left";
+  if (display.fullWidth === true) {
+    next.fullWidth = true;
+  } else {
+    const width = positive(display.width);
+    const height = positive(display.height);
+    if (width) next.width = width;
+    if (height) next.height = height;
+    let alignment = asAlignment(display.alignment);
+    let inline = display.inline === true || isFloatAlignment(alignment);
+    if (display.inline === false) {
+      inline = false;
+      if (isFloatAlignment(alignment)) alignment = "left";
+    }
+    if (alignment) next.alignment = alignment;
+    if (inline) next.inline = true;
   }
-  if (alignment) next.alignment = alignment;
   if (display.caption?.trim()) next.caption = display.caption.trim();
   if (display.link?.trim()) next.link = display.link.trim();
   if (display.linkNewTab) next.linkNewTab = true;
-  if (inline) next.inline = true;
   const mobile = normalizeMobile(display.mobile);
   if (mobile) next.mobile = mobile;
   return next;
@@ -86,6 +84,7 @@ export function normalizeRteDisplay(display: RteDisplay): RteDisplay {
 
 function normalizeMobile(mobile: RteMobileDisplay | undefined): RteMobileDisplay | undefined {
   if (!mobile) return undefined;
+  if (mobile.fullWidth === true) return { fullWidth: true };
   const next: RteMobileDisplay = {};
   const width = positive(mobile.width);
   const height = positive(mobile.height);
@@ -98,6 +97,7 @@ function normalizeMobile(mobile: RteMobileDisplay | undefined): RteMobileDisplay
   if (alignment) next.alignment = alignment;
   if (inline === true) next.inline = true;
   if (inline === false) next.inline = false;
+  if (mobile.fullWidth === false) next.fullWidth = false;
   return Object.keys(next).length ? next : undefined;
 }
 
@@ -125,6 +125,7 @@ function asMobile(value: unknown): RteMobileDisplay | undefined {
     height: positive(record.height),
     alignment: asAlignment(record.alignment),
     inline: record.inline === true ? true : record.inline === false ? false : undefined,
+    fullWidth: record.fullWidth === true ? true : record.fullWidth === false ? false : undefined,
   };
 }
 
@@ -206,8 +207,29 @@ export function scaleFor(
   return { width, height: display.height ?? Math.max(1, Math.round(width / safeAspect)) };
 }
 
+/** Full-width for the viewport. Desktop defaults to false; mobile defaults to true. */
+export function fullWidthFor(display: RteDisplay, viewport: ViewportKind): boolean {
+  if (viewport === "desktop") return display.fullWidth === true;
+  if (display.mobile?.fullWidth !== undefined) return display.mobile.fullWidth;
+  return !(
+    display.mobile?.width ||
+    display.mobile?.height ||
+    display.mobile?.alignment !== undefined ||
+    display.mobile?.inline !== undefined
+  );
+}
+
+/** Set full-width for one viewport without touching the other. */
+export function editDisplayFullWidth(display: RteDisplay, viewport: ViewportKind, fullWidth: boolean): RteDisplay {
+  if (viewport === "mobile") {
+    return normalizeRteDisplay({ ...display, mobile: { ...display.mobile, fullWidth } });
+  }
+  return normalizeRteDisplay({ ...display, fullWidth });
+}
+
 /** True when this viewport is showing a size the author dragged. */
 export function scaleIsCustom(display: RteDisplay, viewport: ViewportKind): boolean {
+  if (fullWidthFor(display, viewport)) return false;
   const desktopCustom = Boolean(display.width || display.height);
   if (viewport === "desktop") return desktopCustom;
   return Boolean(display.mobile?.width || display.mobile?.height) || desktopCustom;

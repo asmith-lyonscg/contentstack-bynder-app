@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   displayAspect,
+  editDisplayFullWidth,
   editDisplayPlacement,
   editDisplayScale,
+  fullWidthFor,
   imageViewportsDiffer,
   joinRteAttrs,
   relinkDisplayPlacement,
@@ -216,8 +218,30 @@ describe("desktop and mobile display", () => {
 });
 
 describe("full-width display", () => {
-  it("keeps caption and link but drops size, placement, and mobile overrides", () => {
-    const full = normalizeRteDisplay({
+  it("defaults desktop to false and mobile to true", () => {
+    expect(fullWidthFor({}, "desktop")).toBe(false);
+    expect(fullWidthFor({}, "mobile")).toBe(true);
+    expect(fullWidthFor({ alignment: "floatRight", inline: true }, "desktop")).toBe(false);
+    expect(fullWidthFor({ alignment: "floatRight", inline: true }, "mobile")).toBe(true);
+  });
+
+  it("lets desktop float right while mobile is full-width, or desktop full-width while mobile is custom", () => {
+    const floatDesktopFullMobile = editDisplayFullWidth(
+      { width: 276, height: 155, alignment: "floatRight", inline: true },
+      "mobile",
+      true
+    );
+    expect(floatDesktopFullMobile).toEqual({
+      width: 276,
+      height: 155,
+      alignment: "floatRight",
+      inline: true,
+      mobile: { fullWidth: true },
+    });
+    expect(fullWidthFor(floatDesktopFullMobile, "desktop")).toBe(false);
+    expect(fullWidthFor(floatDesktopFullMobile, "mobile")).toBe(true);
+
+    const fullDesktopCustomMobile = normalizeRteDisplay({
       fullWidth: true,
       width: 276,
       height: 155,
@@ -226,21 +250,25 @@ describe("full-width display", () => {
       caption: " Faucet ",
       link: "https://www.deltafaucet.com",
       linkNewTab: true,
-      mobile: { width: 200, alignment: "right", inline: false },
+      mobile: { width: 200, alignment: "right", inline: false, fullWidth: false },
     });
-    expect(full).toEqual({
+    expect(fullDesktopCustomMobile).toEqual({
       fullWidth: true,
       caption: "Faucet",
       link: "https://www.deltafaucet.com",
       linkNewTab: true,
+      mobile: { width: 200, alignment: "right", inline: false, fullWidth: false },
     });
-    expect(scaleIsCustom(full, "desktop")).toBe(false);
+    expect(fullWidthFor(fullDesktopCustomMobile, "desktop")).toBe(true);
+    expect(fullWidthFor(fullDesktopCustomMobile, "mobile")).toBe(false);
+    expect(scaleIsCustom(fullDesktopCustomMobile, "desktop")).toBe(false);
+    expect(scaleIsCustom(fullDesktopCustomMobile, "mobile")).toBe(true);
   });
 
-  it("round-trips through attrs and is omitted when false", () => {
-    const attrs = joinRteAttrs(imagePayload, { fullWidth: true, width: 300 });
-    expect(attrs.display).toEqual({ fullWidth: true });
-    expect(splitRteAttrs(attrs).display).toEqual({ fullWidth: true });
+  it("round-trips desktop and mobile fullWidth through attrs", () => {
+    const attrs = joinRteAttrs(imagePayload, { fullWidth: true, width: 300, mobile: { fullWidth: false } });
+    expect(attrs.display).toEqual({ fullWidth: true, mobile: { fullWidth: false } });
+    expect(splitRteAttrs(attrs).display).toEqual({ fullWidth: true, mobile: { fullWidth: false } });
     expect(normalizeRteDisplay({ fullWidth: false, width: 300 })).toEqual({ width: 300 });
   });
 });

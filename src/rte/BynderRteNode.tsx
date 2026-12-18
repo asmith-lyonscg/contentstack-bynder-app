@@ -5,6 +5,7 @@ import {
   assetAlt,
   displayAspect,
   editDisplayScale,
+  fullWidthFor,
   imageViewportsDiffer,
   joinRteAttrs,
   resetDisplayScale,
@@ -97,7 +98,7 @@ export function BynderRteNode({
   useEffect(() => () => dragCleanup.current?.(), []);
   const preview = rtePreviewUrl(split.payload, previewViewport);
   const alignment = display.alignment ?? "left";
-  const fullWidth = display.fullWidth === true;
+  const fullWidth = fullWidthFor(display, previewViewport);
   const boxStyle = fullWidth
     ? { width: "100%", aspectRatio: String(aspect) }
     : { width: shownWidth, aspectRatio: `${shownWidth} / ${shownHeight}` };
