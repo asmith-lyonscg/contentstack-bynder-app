@@ -11,7 +11,8 @@
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "profiles:sync": "node --env-file-if-exists=.env.contentstack scripts/sync-profiles-asset.mjs"
   },
   "engines": {
     "node": ">=22"

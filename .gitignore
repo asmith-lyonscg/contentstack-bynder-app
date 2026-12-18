@@ -4,6 +4,7 @@ public/json-rte.js
 data
 .env
 .env.local
+.env.contentstack
 *.log
 .DS_Store
 coverage
