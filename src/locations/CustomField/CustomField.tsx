@@ -1663,24 +1663,40 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
     }
 
     let active = true;
+    let loggedEvent = false;
     entry.onChange?.((data: unknown) => {
       if (!active) return;
-      const live = readLive(data);
-      if (live.present) {
-        apply(live.value, "entry change");
-        return;
+      if (!loggedEvent) {
+        loggedEvent = true;
+        console.info("[bynder-profile-driver] entry change events are arriving");
       }
-      void entry
-        .getDraftData?.()
-        .then((draft) => {
-          if (!active) return;
-          const fromDraft = readLive(draft);
-          if (fromDraft.present) apply(fromDraft.value, "draft data");
-        })
-        .catch(() => undefined);
+      const live = readLive(data);
+      if (live.present) apply(live.value, "entry change");
     });
+
+    // Host change events are not delivered reliably to field iframes, so also poll the draft.
+    // getDraftData() holds only unsaved changes; a missing key means the saved value still applies.
+    let polling = false;
+    const poll = async () => {
+      if (!active || polling || document.visibilityState === "hidden" || !entry.getDraftData) return;
+      polling = true;
+      try {
+        const draft = await entry.getDraftData();
+        if (!active) return;
+        const fromDraft = readLive(draft);
+        if (fromDraft.present) apply(fromDraft.value, "draft poll");
+        else apply(readSiblingFieldData(entry, driver.listenTo), "saved value");
+      } catch (error) {
+        console.warn("[bynder-profile-driver] getDraftData failed; polling stopped", error);
+        window.clearInterval(timer);
+      } finally {
+        polling = false;
+      }
+    };
+    const timer = window.setInterval(() => void poll(), 1000);
     return () => {
       active = false;
+      window.clearInterval(timer);
     };
   }, [assetReady, customField, profileDriverKey]);
 
