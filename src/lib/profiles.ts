@@ -354,16 +354,22 @@ export function resolveProfiles(fieldConfig: unknown, appConfig: unknown): Resol
     };
   }
   const requested = parseNameList(pickRaw(fieldConfig, "profiles"));
-  const allowed = requested
+  const filtered = requested
     ? requested.filter((name, index) => names.includes(name) && requested.indexOf(name) === index)
     : names;
   const driverParsed =
     rawProfile !== undefined && typeof rawProfile !== "string"
-      ? parseProfileDriver(rawProfile, names, allowed, Boolean(requested))
+      ? parseProfileDriver(rawProfile, names, filtered, Boolean(requested))
       : undefined;
   const wanted = pickRaw(fieldConfig, "defaultProfile");
-  const defaultProfile =
-    typeof wanted === "string" && allowed.includes(wanted.trim()) ? wanted.trim() : undefined;
+  const wantedName = typeof wanted === "string" ? wanted.trim() : "";
+  let allowed = filtered;
+  if (driverParsed?.driver && !requested) {
+    const targets = Object.values(driverParsed.driver.mapValToProfile);
+    if (wantedName && names.includes(wantedName)) targets.push(wantedName);
+    allowed = targets.filter((name, index) => targets.indexOf(name) === index);
+  }
+  const defaultProfile = wantedName && allowed.includes(wantedName) ? wantedName : undefined;
   return {
     profiles,
     allowed,

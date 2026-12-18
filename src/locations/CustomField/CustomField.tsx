@@ -1616,44 +1616,73 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
   }, [customField]);
 
   const lastDriverValueRef = useRef<string | undefined>(undefined);
+  const onProfileChangeRef = useRef(onProfileChange);
+  onProfileChangeRef.current = onProfileChange;
+  const fieldCropConfigRef = useRef(fieldCropConfig);
+  fieldCropConfigRef.current = fieldCropConfig;
+  const profileDriverKey = fieldCropConfig.profileDriver ? JSON.stringify(fieldCropConfig.profileDriver) : "";
   useEffect(() => {
-    const driver = fieldCropConfig.profileDriver;
+    const driver = fieldCropConfigRef.current.profileDriver;
     if (!driver || !assetReady || editorHostRef.current || !customField) return;
     const entry = customField.entry as
       | {
           getField?: (uid: string) => { getData: () => unknown };
+          getDraftData?: () => Promise<unknown>;
           onChange?: (callback: (data: unknown) => void) => void;
         }
       | undefined;
-    if (!entry) return;
+    if (!entry) {
+      console.warn("[bynder-profile-driver] entry API unavailable; cannot watch", driver.listenTo);
+      return;
+    }
+
+    const readLive = (data: unknown): { present: boolean; value: unknown } => {
+      const direct = liveSiblingRaw(driver.listenTo, data);
+      if (direct.present) return direct;
+      const nested = (data as { entry?: unknown } | null)?.entry;
+      return nested ? liveSiblingRaw(driver.listenTo, nested) : direct;
+    };
+
+    const apply = (rawValue: unknown, reason: string) => {
+      const nextKey = normalizeDriverValue(rawValue);
+      if (nextKey === lastDriverValueRef.current) return;
+      lastDriverValueRef.current = nextKey;
+      const target = resolveDrivenProfile(driver, rawValue, fieldCropConfigRef.current);
+      console.info(`[bynder-profile-driver] ${reason}: ${driver.listenTo} = ${JSON.stringify(nextKey)} -> profile`, target ?? "(original)");
+      if ((target ?? undefined) !== (settingsRef.current.profile ?? undefined)) {
+        onProfileChangeRef.current(target ?? "");
+      }
+    };
 
     const initialRaw = readSiblingFieldData(entry, driver.listenTo);
-    const initialKey = normalizeDriverValue(initialRaw);
-    lastDriverValueRef.current = initialKey;
-    if (!settingsRef.current.profile && initialKey !== undefined) {
-      const target = resolveDrivenProfile(driver, initialRaw, fieldCropConfig);
-      if (target && target !== settingsRef.current.profile) {
-        onProfileChange(target);
-      }
+    lastDriverValueRef.current = normalizeDriverValue(initialRaw);
+    console.info("[bynder-profile-driver] watching", driver.listenTo, "initial", lastDriverValueRef.current);
+    if (!settingsRef.current.profile && lastDriverValueRef.current !== undefined) {
+      const target = resolveDrivenProfile(driver, initialRaw, fieldCropConfigRef.current);
+      if (target) onProfileChangeRef.current(target);
     }
 
     let active = true;
     entry.onChange?.((data: unknown) => {
       if (!active) return;
-      const live = liveSiblingRaw(driver.listenTo, data);
-      if (!live.present) return;
-      const nextKey = normalizeDriverValue(live.value);
-      if (nextKey === lastDriverValueRef.current) return;
-      lastDriverValueRef.current = nextKey;
-      const target = resolveDrivenProfile(driver, live.value, fieldCropConfig);
-      if ((target ?? undefined) !== (settingsRef.current.profile ?? undefined)) {
-        onProfileChange(target ?? "");
+      const live = readLive(data);
+      if (live.present) {
+        apply(live.value, "entry change");
+        return;
       }
+      void entry
+        .getDraftData?.()
+        .then((draft) => {
+          if (!active) return;
+          const fromDraft = readLive(draft);
+          if (fromDraft.present) apply(fromDraft.value, "draft data");
+        })
+        .catch(() => undefined);
     });
     return () => {
       active = false;
     };
-  }, [assetReady, customField, fieldCropConfig, onProfileChange]);
+  }, [assetReady, customField, profileDriverKey]);
 
   const minAssets = compact.minLimit ?? 0;
   const assetCount = settings.assets?.length ?? 0;

@@ -200,7 +200,7 @@ Add one JSON custom field. A Group around it is optional.
 }
 ```
 
-`listenTo` names a top-level field UID in the same entry. `mapValToProfile` maps each Select value to a profile key from App Configuration or `fieldProfiles`. If `profiles` is also set, every mapped profile must be in `profiles`. Empty or unmapped values fall back to `defaultProfile` (or Original aspect ratio when omitted). Single-select string values are matched directly (multi-select arrays use their first item); the field reacts while the entry editor is open, and existing focal points carry over when the aspect ratio changes.
+`listenTo` names a top-level field UID in the same entry. `mapValToProfile` maps each Select value to a profile key from App Configuration or `fieldProfiles`. Unless `profiles` is set, the Render profile dropdown offers only the mapped profiles (plus `defaultProfile`). If `profiles` is also set, every mapped profile must be in `profiles`. Empty or unmapped values fall back to `defaultProfile` (or Original aspect ratio when omitted). Single-select string values are matched directly (multi-select arrays use their first item); the field reacts while the entry editor is open, and existing focal points carry over when the aspect ratio changes.
 
 **Hero banner: two app profiles, up to 3 assets**
 

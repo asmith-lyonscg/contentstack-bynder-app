@@ -861,6 +861,7 @@ describe("profile driven by another field", () => {
     );
     expect(crop.profileLocked).toBe(false);
     expect(crop.defaultProfile).toBe("largeHero");
+    expect(crop.allowedProfiles).toEqual(["largeHero", "splitLeftRight", "tileCard"]);
     expect(crop.fieldProfileErrors).toEqual([]);
     expect(crop.profileDriver).toEqual({
       listenTo: "hero_variant",
@@ -869,6 +870,14 @@ describe("profile driven by another field", () => {
   });
 
   it("reports config errors for invalid profile driver objects", () => {
+    const narrowed = resolveCropConfig(
+      {
+        profile: { listenTo: "hero_variant", mapValToProfile: { split: "splitLeftRight" } },
+        defaultProfile: "tileCard",
+      },
+      appConfig
+    );
+    expect(narrowed.allowedProfiles).toEqual(["splitLeftRight", "tileCard"]);
     const missingListen = resolveCropConfig(
       { profile: { mapValToProfile: { full: "largeHero" } } },
       appConfig
