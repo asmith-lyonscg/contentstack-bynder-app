@@ -40,7 +40,8 @@
   align-items: stretch;
 }
 
-.compact-assets li.is-empty .asset-choose,
+/* Empty "Choose Asset(s)" keeps the thumb-column footprint (~640×200 dual, or
+   desktop-only). Only the under-cap "Add" row stretches full width. */
 .compact-assets li.is-add .asset-choose {
   grid-column: 1 / -1;
   flex-direction: row;

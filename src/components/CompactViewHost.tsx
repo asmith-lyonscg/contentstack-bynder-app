@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CompactView, Login } from "@bynder/compact-view";
 import { COMPACT_ASSET_FIELD_SELECTION } from "../lib/bynder/compactView";
 import { installCompactViewGraphqlPatch } from "../lib/bynder/patchCompactViewGraphql";
+import { installCompactViewSelectionLimit } from "../lib/bynder/patchCompactViewSelectionLimit";
 import type { CompactViewConfig } from "../lib/types";
 
 interface CompactViewHostProps {
@@ -59,6 +60,11 @@ export function CompactViewHost({
       window.clearTimeout(timer);
     };
   }, [wantedKey]);
+
+  useEffect(() => {
+    if (compact.mode !== "MultiSelect") return undefined;
+    return installCompactViewSelectionLimit(compact.maxLimit);
+  }, [compact.maxLimit, compact.mode]);
 
   const shownAssets = pass === 1 ? [] : wanted;
 

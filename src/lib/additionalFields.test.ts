@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   additionalDisplayValue,
   additionalFieldIssues,
+  applyAdditionalValue,
   formatSummaryCells,
   nextUniqueEnumSeed,
   takenAdditionalValues,
@@ -62,5 +63,16 @@ describe("additionalField helpers", () => {
     ];
     expect([...takenAdditionalValues(tier, assets, "b")]).toEqual(["1"]);
     expect([...takenAdditionalValues(tier, assets)]).toEqual(["1", "2"]);
+  });
+
+  it("swaps unique enum values when the chosen option is already used", () => {
+    const assets: SavedBynderAsset[] = [
+      { id: "a", additional: { tier: 1 } },
+      { id: "b", additional: { tier: 2 } },
+    ];
+    expect(applyAdditionalValue(assets, "b", tier, 1)).toEqual([
+      { id: "a", additional: { tier: 2 } },
+      { id: "b", additional: { tier: 1 } },
+    ]);
   });
 });

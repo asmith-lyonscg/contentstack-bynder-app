@@ -257,7 +257,7 @@ Author values save on each asset under `additional`.
 - **`enum`**: `options` is a non-empty array of all strings, all numbers, or `{ "value", "label", "isDefault?" }` objects (values still all strings or all numbers). Plain string/number options use the value as the label. At most one `isDefault`; that value is seeded on new assets (see `required` + `unique` below).
 - **`showInSummary`**: when `true`, the list row gets a column for this field immediately to the right of the thumbnails (enum cells show the option label).
 - **`required`**: author must set a value on every asset. Required fields render at the top of the crop/settings editor, above Desktop/Mobile, at the same control width as the other editor fields. Boolean `false` counts as set; empty string / missing enum does not.
-- **`unique`**: values must differ across assets in the field (blank values are ignored for uniqueness). When an enum is both `required` and `unique`, options already used by other assets are disabled in the select (an empty “Select…” choice stays available), the first new asset seeds `isDefault` when set, and later assets seed the next unused option in config order.
+- **`unique`**: values must differ across assets in the field (blank values are ignored for uniqueness). Choosing an enum value that another asset already has swaps the two values. When an enum is both `required` and `unique`, the first new asset seeds `isDefault` when set, and later assets seed the next unused option in config order.
 
 **Minimum and maximum asset count**
 
@@ -269,7 +269,7 @@ Author values save on each asset under `additional`.
 }
 ```
 
-`maxNumberOfAssets` caps how many files Compact View can select (default `1`). `minNumberOfAssets` is optional; when set, the field is invalid until at least that many assets are present. A min above the max is capped at the max.
+`maxNumberOfAssets` caps how many assets the field keeps (default `1`). Compact View has no official selection-cap prop, so the picker host clamps MultiSelect picks to that limit and still slices on confirm. `minNumberOfAssets` is optional; when set, the field is invalid until at least that many assets are present. A min above the max is capped at the max.
 
 **PDF / documents**
 

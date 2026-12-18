@@ -73,10 +73,9 @@ import {
 import { resolvePersistPolicy } from "../../lib/persistKeys";
 import {
   additionalFieldIssues,
+  applyAdditionalValue,
   formatSummaryCells,
-  isUniqueRequiredEnum,
   summaryAdditionalFields,
-  takenAdditionalValues,
 } from "../../lib/additionalFields";
 import {
   asSavedAsset,
@@ -130,15 +129,11 @@ function AdditionalFields({
   values,
   onChange,
   className,
-  assets,
-  assetId,
 }: {
   fields: AdditionalFieldDefinition[];
   values?: Record<string, string | number | boolean>;
   onChange: (property: string, value: string | number | boolean | undefined) => void;
   className?: string;
-  assets?: readonly SavedBynderAsset[];
-  assetId?: string;
 }) {
   if (!fields.length) return null;
   return (
@@ -169,8 +164,6 @@ function AdditionalFields({
           const selected =
             typeof current === "string" || typeof current === "number" ? String(current) : "";
           const known = options.some((option) => String(option.value) === selected);
-          const lockTaken = isUniqueRequiredEnum(field);
-          const taken = lockTaken ? takenAdditionalValues(field, assets, assetId) : undefined;
           return (
             <label key={field.property} className="field">
               <span>{label}</span>
@@ -192,15 +185,11 @@ function AdditionalFields({
                 }}
               >
                 <option value="">{field.required ? "Select…" : "—"}</option>
-                {options.map((option) => {
-                  const valueKey = String(option.value);
-                  const disabled = Boolean(taken?.has(valueKey) && valueKey !== selected);
-                  return (
-                    <option key={valueKey} value={valueKey} disabled={disabled}>
-                      {option.label}
-                    </option>
-                  );
-                })}
+                {options.map((option) => (
+                  <option key={String(option.value)} value={String(option.value)}>
+                    {option.label}
+                  </option>
+                ))}
                 {selected && !known ? (
                   <option value={selected}>{selected}</option>
                 ) : null}
@@ -1875,15 +1864,11 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
   };
 
   const patchAdditional = (property: string, value: string | number | boolean | undefined) => {
-    patchFocusedAsset((asset) => {
-      const current = { ...(asset.additional ?? {}) };
-      if (value === undefined || value === "") delete current[property];
-      else current[property] = value;
-      const next = { ...asset };
-      if (Object.keys(current).length) next.additional = current;
-      else delete next.additional;
-      return next;
-    });
+    if (!focused?.id) return;
+    const field = additionalFields.fields.find((item) => item.property === property);
+    if (!field) return;
+    const assets = applyAdditionalValue(settings.assets ?? [], focused.id, field, value);
+    persist({ ...settings, assets });
   };
 
   const patchVideo = (key: keyof VideoPlayback, value: boolean) => {
@@ -2159,8 +2144,6 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
               fields={requiredAdditionalFields}
               values={authorValues(focusedSaved)}
               onChange={patchAdditional}
-              assets={settings.assets}
-              assetId={focusedSaved?.id}
             />
           ) : null}
           {desktopMobileMode ? (
@@ -2390,8 +2373,6 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
                 fields={optionalAdditionalFields}
                 values={authorValues(focusedSaved)}
                 onChange={patchAdditional}
-                assets={settings.assets}
-                assetId={focusedSaved?.id}
               />
               {focused ? (
                 <div className="editor-asset-actions">
@@ -2626,8 +2607,6 @@ export default function CustomField({ editorHost }: { editorHost?: EditorHost } 
                 fields={optionalAdditionalFields}
                 values={authorValues(focusedSaved)}
                 onChange={patchAdditional}
-                assets={settings.assets}
-                assetId={focusedSaved?.id}
               />
             </aside>
             <section className="editor-preview">

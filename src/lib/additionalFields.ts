@@ -72,6 +72,53 @@ export function takenAdditionalValues(
   return taken;
 }
 
+function withAdditionalValue(
+  asset: SavedBynderAsset,
+  property: string,
+  value: string | number | boolean | undefined
+): SavedBynderAsset {
+  const current = { ...(asset.additional ?? {}) };
+  if (value === undefined || value === "") delete current[property];
+  else current[property] = value;
+  const next = { ...asset };
+  if (Object.keys(current).length) next.additional = current;
+  else delete next.additional;
+  return next;
+}
+
+/**
+ * Set an additional value on one asset. When the field is `unique` and another
+ * asset already holds that value, swap the two values.
+ */
+export function applyAdditionalValue(
+  assets: readonly SavedBynderAsset[],
+  assetId: string,
+  field: AdditionalFieldDefinition,
+  value: string | number | boolean | undefined
+): SavedBynderAsset[] {
+  const focused = assets.find((asset) => asset.id === assetId);
+  if (!focused) return [...assets];
+  const previous = focused.additional?.[field.property];
+  const clearing = value === undefined || value === "";
+  const shouldSwap =
+    field.unique === true &&
+    !clearing &&
+    additionalHasValue(field, value) &&
+    String(previous) !== String(value);
+
+  if (!shouldSwap) {
+    return assets.map((asset) => (asset.id === assetId ? withAdditionalValue(asset, field.property, value) : asset));
+  }
+
+  return assets.map((asset) => {
+    if (asset.id === assetId) return withAdditionalValue(asset, field.property, value);
+    if (String(asset.additional?.[field.property]) === String(value)) {
+      return withAdditionalValue(asset, field.property, previous);
+    }
+    return asset;
+  });
+}
+
 /** Required / unique problems for the current asset list. */
 export function additionalFieldIssues(
   fields: readonly AdditionalFieldDefinition[],
