@@ -19,6 +19,7 @@ const SIMPLE_FIELD = `{
 const DRIVEN_PROFILE_FIELD = `{
   "profile": {
     "listenTo": "hero_variant",
+    "lockProfile": true,
     "mapValToProfile": {
       "full": "largeHero",
       "split": "splitLeftRight",

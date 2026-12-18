@@ -202,6 +202,7 @@ Add one JSON custom field. A Group around it is optional.
 {
   "profile": {
     "listenTo": "hero_variant",
+    "lockProfile": true,
     "mapValToProfile": {
       "full": "largeHero",
       "split": "splitLeftRight",
@@ -212,11 +213,11 @@ Add one JSON custom field. A Group around it is optional.
 }
 ```
 
-`listenTo` names a top-level field UID in the same entry. `mapValToProfile` maps each Select value to a profile key from App Configuration or `fieldProfiles`. Unless `profiles` is set, the Render profile dropdown offers only the mapped profiles (plus `defaultProfile`). If `profiles` is also set, every mapped profile must be in `profiles`. Empty or unmapped values fall back to `defaultProfile` (or Original aspect ratio when omitted).
+`listenTo` names a field UID in the same entry (use a dot path such as `"banner.hero_variant"` when the field is inside a Group). `mapValToProfile` maps each Select value to a profile key from App Configuration or `fieldProfiles`. Unless `profiles` is set, the Render profile dropdown offers only the mapped profiles (plus `defaultProfile`). If `profiles` is also set, every mapped profile must be in `profiles`. Empty or unmapped values fall back to `defaultProfile` (or Original aspect ratio when omitted). Single-select string values are matched directly (multi-select arrays use their first item); the field reacts while the entry editor is open, and existing focal points carry over when the aspect ratio changes.
 
-Add `"lockProfile": true` to lock the dropdown while a mapped value is selected. The dropdown is disabled and shows the mapped profile. Choosing an unmapped value unlocks it, and the value's own mapping is re-applied. If an entry loads with a saved profile that conflicts with the lock, the field does not overwrite it. A red error explains the mismatch until the variant changes. `lockProfile` must be `true` or `false`.
+Add `"lockProfile": true` to lock the dropdown while a mapped value is selected. The dropdown is disabled and shows the mapped profile. Choosing an unmapped value unlocks it, and the value's own mapping is re-applied. If an entry loads with a saved profile that conflicts with the lock, the field does not overwrite it. A red error explains the mismatch until the variant changes. `lockProfile` must be `true` or `false` (omit it or set `false` to leave the dropdown editable).
 
-> **Scenario — Locking the crop to a variant:** Same Hero entry as above, with `"lockProfile": true`. Choosing **Large** locks the Bynder field to `largeHero` and disables the Render profile dropdown. Authors cannot change the crop without changing the variant first. Single-select string values are matched directly (multi-select arrays use their first item); the field reacts while the entry editor is open, and existing focal points carry over when the aspect ratio changes.
+> **Scenario — Locking the crop to a variant:** Same Hero entry as above, with `"lockProfile": true`. Choosing **full** locks the Bynder field to `largeHero` and disables the Render profile dropdown. Authors cannot change the crop without changing the variant first.
 
 **Hero banner: two app profiles, up to 3 assets**
 
